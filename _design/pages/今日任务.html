@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="light" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>今日任务</title>
+    <style id="theme-vars">
+:root {
+  /* === Brand Primary === */
+  --color-primary-50: #FEF7F0;
+  --color-primary-100: #FDEBD4;
+  --color-primary-200: #F9D2AA;
+  --color-primary-300: #F3B07A;
+  --color-primary-400: #EC8A4A;
+  --color-primary-500: #C4652A;
+  --color-primary-600: #A3521F;
+  --color-primary-700: #7D3D18;
+  --color-primary-800: #5A2B12;
+  --color-primary-900: #3D1C0C;
+
+  /* === Neutrals === */
+  --color-neutral-50: #FAF8F5;
+  --color-neutral-100: #F3F0EB;
+  --color-neutral-200: #E5E0D8;
+  --color-neutral-300: #D1C9BE;
+  --color-neutral-400: #B3A899;
+  --color-neutral-500: #9A8D7D;
+  --color-neutral-600: #7D7168;
+  --color-neutral-700: #635A52;
+  --color-neutral-800: #4A443E;
+  --color-neutral-900: #2D2A27;
+
+  /* === State Colors === */
+  --state-success: #5A8F5C;
+  --state-warning: #C49A2A;
+  --state-error: #B5433A;
+  --state-info: #5A7FB5;
+
+  /* === Semantic Tokens === */
+  --color-bg: var(--color-neutral-50);
+  --color-bg-secondary: #FFFFFF;
+  --color-bg-tertiary: var(--color-neutral-100);
+  --color-text-primary: var(--color-neutral-900);
+  --color-text-secondary: var(--color-neutral-600);
+  --color-text-tertiary: var(--color-neutral-400);
+  --color-text-inverse: #FFFFFF;
+  --color-primary: var(--color-primary-500);
+  --color-primary-hover: var(--color-primary-400);
+  --color-primary-subtle: var(--color-primary-50);
+  --color-border: var(--color-neutral-200);
+  --color-border-subtle: var(--color-neutral-100);
+
+  /* === Radius === */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
+
+  /* === Typography === */
+  --font-family-base: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  --font-family-display: "SF Pro Display", "PingFang SC", "Hiragino Sans GB", sans-serif;
+
+  --text-xs: 0.6875rem;
+  --text-xs-leading: 1rem;
+  --text-sm: 0.8125rem;
+  --text-sm-leading: 1.25rem;
+  --text-base: 0.9375rem;
+  --text-base-leading: 1.5rem;
+  --text-lg: 1.125rem;
+  --text-lg-leading: 1.625rem;
+  --text-xl: 1.375rem;
+  --text-xl-leading: 1.875rem;
+  --text-2xl: 1.75rem;
+  --text-2xl-leading: 2.25rem;
+  --text-3xl: 2.25rem;
+  --text-3xl-leading: 2.75rem;
+
+  /* === Spacing === */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 24px;
+  --space-2xl: 32px;
+  --space-3xl: 48px;
+
+  /* === Shadow === */
+  --shadow-sm: 0 1px 2px rgba(45, 42, 39, 0.04);
+  --shadow-md: 0 2px 8px rgba(45, 42, 39, 0.05);
+  --shadow-lg: 0 8px 24px rgba(45, 42, 39, 0.05);
+  --shadow-float: 0 12px 32px rgba(45, 42, 39, 0.12);
+}
+
+html.dark {
+  --color-bg: #1A1816;
+  --color-bg-secondary: #252220;
+  --color-bg-tertiary: #2D2A27;
+  --color-text-primary: #F3F0EB;
+  --color-text-secondary: #B3A899;
+  --color-text-tertiary: #7D7168;
+  --color-border: #3D3A37;
+  --color-border-subtle: #2D2A27;
+  --color-primary-subtle: rgba(196, 101, 42, 0.15);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.15);
+  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.18);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.2);
+  --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.3);
+}
+
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.1/dist/index.global.js"></script>
+    <script src="https://unpkg.com/lucide@1.8.0/dist/umd/lucide.min.js"></script>
+    <style type="text/tailwindcss">
+  @theme inline {
+    --color-primary: var(--color-primary);
+    --color-border: var(--color-border);
+  }
+  @layer base {
+    body { background: var(--color-background); color: var(--color-text-primary); }
+    td, th { @apply break-words; word-break: break-all; word-break: auto-phrase; }
+    th { @apply whitespace-nowrap; }
+  }
+    </style>
+    <style>
+      .no-scrollbar::-webkit-scrollbar { display: none; }
+      .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      [data-icon] {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        -webkit-mask-size: contain;
+        mask-size: contain;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+        -webkit-mask-position: center;
+        mask-position: center;
+        background-color: currentColor;
+      }
+    </style>
+</head>
+<body class="min-h-screen font-sans antialiased">
+    <main>
+
+<!-- === App Shell === -->
+<style>
+  /* === App Shell Layout === */
+  .app-shell {
+    position: relative;
+    max-width: 390px;
+    margin: 0 auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    background: var(--color-bg);
+    font-family: var(--font-family-base);
+    color: var(--color-text-primary);
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+  }
+
+  /* === Page Body Slot === */
+  .app-shell > main#page-body {
+    flex: 1 1 0%;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: calc(50px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* === Bottom Tab Bar === */
+  .tab-bar {
+    position: fixed;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 390px;
+    height: 50px;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: var(--color-bg-secondary);
+    border-top: 1px solid var(--color-border-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    gap: 8px;
+    z-index: 100;
+    box-sizing: content-box;
+  }
+
+  /* === Tab Item === */
+  .tab-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    flex: 1 1 0%;
+    padding: 6px 0;
+    text-decoration: none;
+    color: var(--color-text-tertiary);
+    transition: color 0.2s ease;
+    -webkit-tap-highlight-color: transparent;
+    cursor: pointer;
+    border: none;
+    background: none;
+    outline: none;
+  }
+
+  .tab-item:active {
+    opacity: 0.7;
+  }
+
+  /* Active tab */
+  .tab-item[data-active="true"] {
+    color: var(--color-primary);
+  }
+
+  .tab-item[data-active="true"] .tab-icon svg {
+    fill: var(--color-primary);
+    stroke: var(--color-primary);
+  }
+
+  /* Inactive tab icon */
+  .tab-item .tab-icon svg {
+    fill: none;
+    stroke: var(--color-text-tertiary);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: fill 0.2s ease, stroke 0.2s ease;
+  }
+
+  /* Tab label */
+  .tab-label {
+    font-size: var(--text-xs);
+    line-height: var(--text-xs-leading);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  /* === Progress Ring === */
+  .progress-ring-circle {
+    transition: stroke-dashoffset 0.4s cubic-bezier(.3,0,0,1);
+    transform: rotate(-90deg);
+    transform-origin: 50% 50%;
+  }
+
+  /* === Mini Progress Bar === */
+  .mini-progress-track {
+    height: 4px;
+    border-radius: var(--radius-full);
+    background: var(--color-border-subtle);
+    overflow: hidden;
+  }
+  .mini-progress-fill {
+    height: 100%;
+    border-radius: var(--radius-full);
+    background: var(--color-primary);
+    transition: width 0.4s cubic-bezier(.3,0,0,1);
+  }
+</style>
+
+<div class="app-shell">
+
+  <!-- === Page Body === -->
+  <main id="page-body">
+
+    <!-- 1. Greeting Hero Section -->
+    <section class="relative overflow-hidden" style="background: linear-gradient(135deg, var(--color-primary-50) 0%, var(--color-primary-100) 100%); padding: var(--space-xl) var(--space-lg) var(--space-2xl) var(--space-lg);">
+      <img src="../assets/image_0_yi19x4.jpg" alt="" class="hero-illustration" style="height: 100px; opacity: 0.15; position: absolute; right: var(--space-lg); bottom: 0;">
+      <div class="relative z-10">
+        <h1 style="font-family: var(--font-family-display); font-size: var(--text-2xl); line-height: var(--text-2xl-leading); font-weight: 600; color: var(--color-primary); margin-bottom: var(--space-xs); text-wrap: balance; word-break: keep-all; overflow-wrap: break-word;">早安，小明</h1>
+        <p style="font-size: var(--text-sm); line-height: var(--text-sm-leading); color: var(--color-text-secondary); margin-bottom: var(--space-md);">今天是改变的第 23 天</p>
+        <span style="display: inline-flex; align-items: center; gap: var(--space-xs); background: var(--color-bg-secondary); border: 1px solid var(--color-primary-200); border-radius: var(--radius-full); padding: var(--space-xs) var(--space-md); font-size: var(--text-xs); line-height: var(--text-xs-leading); color: var(--color-primary); font-weight: 500; white-space: nowrap;">
+          <i data-lucide="flame" style="width: 14px; height: 14px;"></i>
+          连续打卡 23天
+        </span>
+      </div>
+    </section>
+
+    <!-- 2. Today's Main Task Card -->
+    <section style="padding: 0 var(--space-lg); margin-top: calc(-1 * var(--space-md)); position: relative; z-index: 2;">
+      <div style="background: var(--color-bg-secondary); border-radius: var(--radius-lg); border-left: 4px solid var(--color-primary); box-shadow: var(--shadow-md); padding: var(--space-xl);">
+        <!-- Card Header -->
+        <div style="display: flex; align-items: center; gap: var(--space-sm); margin-bottom: var(--space-md);">
+          <i data-lucide="compass" style="width: 18px; height: 18px; color: var(--color-primary);"></i>
+          <span style="font-size: var(--text-xs); line-height: var(--text-xs-leading); color: var(--color-text-tertiary); font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em;">今日主线任务</span>
+        </div>
+
+        <!-- Task Content with Progress Ring -->
+        <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-lg); margin-bottom: var(--space-xl);">
+          <div style="flex: 1; min-width: 0;">
+            <h2 style="font-size: var(--text-lg); line-height: var(--text-lg-leading); font-weight: 600; color: var(--color-text-primary); margin-bottom: var(--space-sm); text-wrap: balance; word-break: keep-all; overflow-wrap: break-word;">更新简历第一页</h2>
+            <p style="font-size: var(--text-sm); line-height: var(--text-sm-leading); color: var(--color-text-secondary); line-clamp: 2; overflow: hidden;">打开你的简历，只更新第一页的自我介绍部分</p>
+          </div>
+          <!-- Circular Progress Ring (0%) -->
+          <svg width="48" height="48" viewBox="0 0 48 48" style="flex-shrink: 0;" aria-label="完成进度 0%">
+            <circle cx="24" cy="24" r="20" fill="none" stroke="var(--color-border-subtle)" stroke-width="3"/>
+            <circle class="progress-ring-circle" cx="24" cy="24" r="20" fill="none" stroke="var(--color-primary)" stroke-width="3" stroke-linecap="round" stroke-dasharray="125.66" stroke-dashoffset="125.66"/>
+            <text x="24" y="24" text-anchor="middle" dominant-baseline="central" style="font-size: 12px; font-weight: 600; fill: var(--color-text-primary); font-family: var(--font-family-base); font-variant-numeric: tabular-nums;">0%</text>
+          </svg>
+        </div>
+
+        <!-- CTA Button -->
+        <button style="display: flex; align-items: center; justify-content: center; width: 100%; height: 44px; border-radius: var(--radius-lg); background: var(--color-primary); color: var(--color-text-inverse); font-size: var(--text-base); line-height: var(--text-base-leading); font-weight: 600; border: none; cursor: pointer; transition: background 0.16s cubic-bezier(.2,.8,.2,1), transform 0.12s cubic-bezier(.2,.8,.2,1);"
+                onmouseover="this.style.background='var(--color-primary-hover)'"
+                onmouseout="this.style.background='var(--color-primary)'"
+                onmousedown="this.style.transform='scale(0.98)'"
+                onmouseup="this.style.transform='scale(1)'"
+                data-dom-id="start-task">
+          开始执行
+        </button>
+      </div>
+    </section>
+
+    <!-- 3. Streak & Stats Row -->
+    <section style="padding: var(--space-xl) var(--space-lg) 0 var(--space-lg);">
+      <div style="display: flex; gap: var(--space-md);">
+        <!-- Left: 本周完成 -->
+        <div style="flex: 1; min-width: 0; background: var(--color-bg-secondary); border-radius: var(--radius-md); border: 1px solid var(--color-border-subtle); padding: var(--space-lg);">
+          <p style="font-size: var(--text-xs); line-height: var(--text-xs-leading); color: var(--color-text-tertiary); margin-bottom: var(--space-sm); white-space: nowrap;">本周完成</p>
+          <p style="font-size: var(--text-xl); line-height: var(--text-xl-leading); font-weight: 600; color: var(--color-text-primary); margin-bottom: var(--space-sm); font-variant-numeric: tabular-nums; white-space: nowrap;">8<span style="font-size: var(--text-sm); color: var(--color-text-tertiary); font-weight: 400;">/10</span></p>
+          <div class="mini-progress-track" style="width: 100%;">
+            <div class="mini-progress-fill" style="width: 80%;"></div>
+          </div>
+        </div>
+        <!-- Right: 累计执行 -->
+        <div style="flex: 1; min-width: 0; background: var(--color-bg-secondary); border-radius: var(--radius-md); border: 1px solid var(--color-border-subtle); padding: var(--space-lg);">
+          <p style="font-size: var(--text-xs); line-height: var(--text-xs-leading); color: var(--color-text-tertiary); margin-bottom: var(--space-sm); white-space: nowrap;">累计执行</p>
+          <p style="font-size: var(--text-xl); line-height: var(--text-xl-leading); font-weight: 600; color: var(--color-text-primary); margin-bottom: var(--space-sm); font-variant-numeric: tabular-nums; white-space: nowrap;">156<span style="font-size: var(--text-xs); color: var(--color-text-tertiary); font-weight: 400; margin-left: 2px;">个微步骤</span></p>
+          <div style="height: 4px; width: 100%;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Quick Actions Section -->
+    <section style="padding: var(--space-xl) var(--space-lg) 0 var(--space-lg);">
+      <div style="display: flex; gap: var(--space-md);">
+        <!-- 和 AI 聊聊 -->
+        <a href="#" data-dom-id="start-chat" style="flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-sm); background: var(--color-primary-subtle); border-radius: var(--radius-md); border: 1px solid var(--color-primary-200); padding: var(--space-xl) var(--space-lg); text-decoration: none; transition: transform 0.16s cubic-bezier(.2,.8,.2,1); cursor: pointer;"
+           onmousedown="this.style.transform='scale(0.98)'"
+           onmouseup="this.style.transform='scale(1)'">
+          <i data-lucide="message-circle" style="width: 24px; height: 24px; color: var(--color-primary);"></i>
+          <span style="font-size: var(--text-sm); line-height: var(--text-sm-leading); color: var(--color-primary); font-weight: 500; white-space: nowrap;">和 AI 聊聊</span>
+        </a>
+        <!-- 查看计划 -->
+        <a href="#" data-dom-id="view-plan" style="flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-sm); background: var(--color-bg-secondary); border-radius: var(--radius-md); border: 1px solid var(--color-border); padding: var(--space-xl) var(--space-lg); text-decoration: none; transition: transform 0.16s cubic-bezier(.2,.8,.2,1); cursor: pointer;"
+           onmousedown="this.style.transform='scale(0.98)'"
+           onmouseup="this.style.transform='scale(1)'">
+          <i data-lucide="layout-list" style="width: 24px; height: 24px; color: var(--color-text-secondary);"></i>
+          <span style="font-size: var(--text-sm); line-height: var(--text-sm-leading); color: var(--color-text-secondary); font-weight: 500; white-space: nowrap;">查看计划</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- 5. Bottom Padding for Tab Bar Clearance -->
+    <div style="height: var(--space-xl);"></div>
+
+  </main>
+
+  <!-- === Bottom Tab Bar === -->
+  <nav class="tab-bar" role="tablist" aria-label="Main navigation">
+
+    <!-- Tab: Home / 首页 -->
+    <a class="tab-item"
+       data-tab-key="home"
+       data-nav-key="home"
+       data-dom-id="tab-home"
+       role="tab"
+       aria-selected="true"
+       data-active="true"
+       href="./home.html">
+      <span class="tab-icon" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="10"/>
+          <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" fill="none"/>
+        </svg>
+      </span>
+      <span class="tab-label">首页</span>
+    </a>
+
+    <!-- Tab: Plan / 规划 -->
+    <a class="tab-item"
+       data-tab-key="plan"
+       data-nav-key="plan"
+       data-dom-id="tab-plan"
+       role="tab"
+       aria-selected="false"
+       href="./plan-timeline.html">
+      <span class="tab-icon" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24">
+          <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+        </svg>
+      </span>
+      <span class="tab-label">规划</span>
+    </a>
+
+    <!-- Tab: Task / 任务 -->
+    <a class="tab-item"
+       data-tab-key="task"
+       data-nav-key="task"
+       data-dom-id="tab-task"
+       role="tab"
+       aria-selected="false"
+       href="./daily-task.html">
+      <span class="tab-icon" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24">
+          <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+          <polyline points="22 4 12 14.01 9 11.01"/>
+        </svg>
+      </span>
+      <span class="tab-label">任务</span>
+    </a>
+
+    <!-- Tab: Profile / 我的 -->
+    <a class="tab-item"
+       data-tab-key="profile"
+       data-nav-key="profile"
+       data-dom-id="tab-profile"
+       role="tab"
+       aria-selected="false"
+       href="./profile.html">
+      <span class="tab-icon" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+          <circle cx="12" cy="7" r="4"/>
+        </svg>
+      </span>
+      <span class="tab-label">我的</span>
+    </a>
+
+  </nav>
+
+</div>
+
+    </main>
+    <script>lucide.createIcons();</script>
+</body>
+</html>
+

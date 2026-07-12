@@ -1,0 +1,20 @@
+{
+  "name": "LifePilot · 人生引航员",
+  "short_name": "LifePilot",
+  "description": "你的人生引航员，把改变拆成每天可做的一小步",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#C4652A",
+  "background_color": "#FAF8F5",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

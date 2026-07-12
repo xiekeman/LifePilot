@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="light" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>个人中心 · 多计划版</title>
+    <style id="theme-vars">
+:root {
+  /* === Brand Primary === */
+  --color-primary-50: #FEF7F0;
+  --color-primary-100: #FDEBD4;
+  --color-primary-200: #F9D2AA;
+  --color-primary-300: #F3B07A;
+  --color-primary-400: #EC8A4A;
+  --color-primary-500: #C4652A;
+  --color-primary-600: #A3521F;
+  --color-primary-700: #7D3D18;
+  --color-primary-800: #5A2B12;
+  --color-primary-900: #3D1C0C;
+
+  /* === Neutrals === */
+  --color-neutral-50: #FAF8F5;
+  --color-neutral-100: #F3F0EB;
+  --color-neutral-200: #E5E0D8;
+  --color-neutral-300: #D1C9BE;
+  --color-neutral-400: #B3A899;
+  --color-neutral-500: #9A8D7D;
+  --color-neutral-600: #7D7168;
+  --color-neutral-700: #635A52;
+  --color-neutral-800: #4A443E;
+  --color-neutral-900: #2D2A27;
+
+  /* === State Colors === */
+  --state-success: #5A8F5C;
+  --state-warning: #C49A2A;
+  --state-error: #B5433A;
+  --state-info: #5A7FB5;
+
+  /* === Semantic Tokens === */
+  --color-bg: var(--color-neutral-50);
+  --color-bg-secondary: #FFFFFF;
+  --color-bg-tertiary: var(--color-neutral-100);
+  --color-text-primary: var(--color-neutral-900);
+  --color-text-secondary: var(--color-neutral-600);
+  --color-text-tertiary: var(--color-neutral-400);
+  --color-text-inverse: #FFFFFF;
+  --color-primary: var(--color-primary-500);
+  --color-primary-hover: var(--color-primary-400);
+  --color-primary-subtle: var(--color-primary-50);
+  --color-border: var(--color-neutral-200);
+  --color-border-subtle: var(--color-neutral-100);
+
+  /* === Radius === */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-full: 9999px;
+
+  /* === Typography === */
+  --font-family-base: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  --font-family-display: "SF Pro Display", "PingFang SC", "Hiragino Sans GB", sans-serif;
+
+  --text-xs: 0.6875rem;
+  --text-xs-leading: 1rem;
+  --text-sm: 0.8125rem;
+  --text-sm-leading: 1.25rem;
+  --text-base: 0.9375rem;
+  --text-base-leading: 1.5rem;
+  --text-lg: 1.125rem;
+  --text-lg-leading: 1.625rem;
+  --text-xl: 1.375rem;
+  --text-xl-leading: 1.875rem;
+  --text-2xl: 1.75rem;
+  --text-2xl-leading: 2.25rem;
+  --text-3xl: 2.25rem;
+  --text-3xl-leading: 2.75rem;
+
+  /* === Spacing === */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 24px;
+  --space-2xl: 32px;
+  --space-3xl: 48px;
+
+  /* === Shadow === */
+  --shadow-sm: 0 1px 2px rgba(45, 42, 39, 0.04);
+  --shadow-md: 0 2px 8px rgba(45, 42, 39, 0.05);
+  --shadow-lg: 0 8px 24px rgba(45, 42, 39, 0.05);
+  --shadow-float: 0 12px 32px rgba(45, 42, 39, 0.12);
+}
+
+html.dark {
+  --color-bg: #1A1816;
+  --color-bg-secondary: #252220;
+  --color-bg-tertiary: #2D2A27;
+  --color-text-primary: #F3F0EB;
+  --color-text-secondary: #B3A899;
+  --color-text-tertiary: #7D7168;
+  --color-border: #3D3A37;
+  --color-border-subtle: #2D2A27;
+  --color-primary-subtle: rgba(196, 101, 42, 0.15);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.15);
+  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.18);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.2);
+  --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.3);
+}
+
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.1/dist/index.global.js"></script>
+    <script src="https://unpkg.com/lucide@1.8.0/dist/umd/lucide.min.js"></script>
+    <style type="text/tailwindcss">
+  @theme inline {
+    --color-primary: var(--color-primary);
+    --color-border: var(--color-border);
+  }
+  @layer base {
+    body { background: var(--color-background); color: var(--color-text-primary); }
+    td, th { @apply break-words; word-break: break-all; word-break: auto-phrase; }
+    th { @apply whitespace-nowrap; }
+  }
+    </style>
+    <style>
+      .no-scrollbar::-webkit-scrollbar { display: none; }
+      .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      [data-icon] {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        -webkit-mask-size: contain;
+        mask-size: contain;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+        -webkit-mask-position: center;
+        mask-position: center;
+        background-color: currentColor;
+      }
+    </style>
+</head>
+<body class="min-h-screen font-sans antialiased">
+    <main>
+
+<!-- project-shell styles -->
+<style>
+  /* === App Shell Layout === */
+  .app-shell {
+    position: relative;
+    max-width: 390px;
+    margin: 0 auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    background: var(--color-bg);
+    font-family: var(--font-family-base);
+    color: var(--color-text-primary);
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+  }
+  .app-shell > main#page-body {
+    flex: 1 1 0%;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: calc(50px + env(safe-area-inset-bottom, 0px));
+  }
+  .tab-bar {
+    position: fixed;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 390px;
+    height: 50px;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: var(--color-bg-secondary);
+    border-top: 1px solid var(--color-border-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    gap: 8px;
+    z-index: 100;
+    box-sizing: content-box;
+  }
+  .tab-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    flex: 1 1 0%;
+    padding: 6px 0;
+    text-decoration: none;
+    color: var(--color-text-tertiary);
+    transition: color 0.2s ease;
+    -webkit-tap-highlight-color: transparent;
+    cursor: pointer;
+    border: none;
+    background: none;
+    outline: none;
+  }
+  .tab-item:active { opacity: 0.7; }
+  .tab-item[data-active="true"] { color: var(--color-primary); }
+  .tab-item[data-active="true"] .tab-icon svg {
+    fill: var(--color-primary);
+    stroke: var(--color-primary);
+  }
+  .tab-item .tab-icon svg {
+    fill: none;
+    stroke: var(--color-text-tertiary);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: fill 0.2s ease, stroke 0.2s ease;
+  }
+  .tab-label {
+    font-size: var(--text-xs);
+    line-height: var(--text-xs-leading);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  /* === Profile-specific === */
+  .profile-header {
+    background: linear-gradient(180deg, var(--color-primary-50) 0%, var(--color-primary-100) 100%);
+    padding: var(--space-xl) var(--space-lg) var(--space-lg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .profile-avatar {
+    width: 64px;
+    height: 64px;
+    border-radius: var(--radius-full);
+    background: linear-gradient(135deg, var(--color-primary-400), var(--color-primary-600));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-text-inverse);
+    font-size: var(--text-lg);
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  .profile-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 10px;
+    border-radius: var(--radius-full);
+    background: var(--color-primary-100);
+    color: var(--color-primary-600);
+    font-size: var(--text-xs);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .profile-tag-green {
+    background: rgba(90, 143, 92, 0.1);
+    color: #3D6B3F;
+  }
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-sm);
+  }
+  .stat-card {
+    background: var(--color-bg-secondary);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
+    padding: var(--space-md) var(--space-lg);
+    border-top: 2px solid var(--color-primary-200);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+  .stat-value {
+    font-size: var(--text-2xl);
+    font-weight: 700;
+    color: var(--color-primary);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .stat-unit {
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
+    font-weight: 400;
+  }
+  .stat-label {
+    font-size: var(--text-xs);
+    color: var(--color-text-tertiary);
+  }
+  .achievement-row {
+    display: flex;
+    gap: var(--space-lg);
+    overflow-x: auto;
+    padding: var(--space-sm) var(--space-lg) var(--space-md);
+    scroll-snap-type: x mandatory;
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .achievement-row::-webkit-scrollbar { display: none; }
+  .badge-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-xs);
+    flex-shrink: 0;
+    scroll-snap-align: start;
+  }
+  .badge-circle {
+    width: 56px;
+    height: 56px;
+    border-radius: var(--radius-full);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .badge-circle.earned {
+    background: var(--color-primary-subtle);
+    border: 2px solid var(--color-primary);
+    color: var(--color-primary);
+  }
+  .badge-circle.in-progress {
+    background: var(--color-bg);
+    border: 2px dashed var(--color-primary-200);
+    color: var(--color-primary-400);
+  }
+  .badge-circle.locked {
+    background: var(--color-neutral-100);
+    border: 1px solid var(--color-border-subtle);
+    color: var(--color-neutral-300);
+    opacity: 0.4;
+  }
+  .badge-label {
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
+    white-space: nowrap;
+  }
+  .badge-item.locked .badge-label { color: var(--color-neutral-400); opacity: 0.4; }
+
+  /* === Plan Card === */
+  .plan-card {
+    background: var(--color-bg-secondary);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-lg);
+    padding: var(--space-lg);
+    display: flex;
+    align-items: center;
+    gap: var(--space-lg);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.12s ease;
+  }
+  .plan-card:active { background: var(--color-bg-tertiary); }
+  .plan-icon-circle {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-full);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .plan-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .plan-name {
+    font-size: var(--text-base);
+    font-weight: 600;
+    color: var(--color-text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .plan-progress-text {
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
+    white-space: nowrap;
+  }
+  .plan-progress-bar {
+    width: 100%;
+    height: 4px;
+    background: var(--color-neutral-100);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .plan-progress-fill {
+    height: 100%;
+    border-radius: 2px;
+  }
+  .plan-status-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: var(--radius-full);
+    font-size: var(--text-xs);
+    font-weight: 500;
+    white-space: nowrap;
+    width: fit-content;
+  }
+  .plan-add-card {
+    background: var(--color-neutral-100);
+    border: 1px dashed var(--color-neutral-300);
+    border-radius: var(--radius-lg);
+    padding: var(--space-xl);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-sm);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.12s ease;
+  }
+  .plan-add-card:active { background: var(--color-neutral-200); }
+
+  /* === Settings === */
+  .settings-list {
+    background: var(--color-bg-secondary);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-border-subtle);
+    overflow: hidden;
+  }
+  .settings-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-lg);
+    height: 48px;
+    padding: 0 var(--space-lg);
+    border-bottom: 1px solid var(--color-border-subtle);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.12s ease;
+  }
+  .settings-item:last-child { border-bottom: none; }
+  .settings-item:active { background: var(--color-bg-tertiary); }
+  .settings-icon {
+    width: 20px;
+    height: 20px;
+    color: var(--color-text-secondary);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .settings-label {
+    flex: 1;
+    min-width: 0;
+    font-size: var(--text-base);
+    color: var(--color-text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .settings-chevron {
+    width: 16px;
+    height: 16px;
+    color: var(--color-text-tertiary);
+    flex-shrink: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tab-item, .settings-item, .plan-card, .plan-add-card { transition: none; }
+  }
+</style>
+
+<div class="app-shell">
+
+  <main id="page-body">
+
+    <!-- Mini Program: Status bar spacer + Nav bar -->
+    <div style="height:44px;"></div>
+    <header class="flex h-11 items-center px-4" style="background:var(--color-primary-50);">
+      <div class="flex w-[88px] items-center justify-start"></div>
+      <div class="min-w-0 flex-1 text-center font-semibold tracking-[-0.02em]" style="font-size:16px;color:var(--color-text-primary);">个人中心</div>
+      <div class="flex h-8 w-[88px] items-center justify-center rounded-full border" style="border-color:var(--color-border-subtle);background:rgba(255,255,255,0.9);color:var(--color-text-primary);" aria-label="小程序菜单">
+        <button class="flex h-full flex-1 items-center justify-center" aria-label="更多">
+          <i data-lucide="more-horizontal" class="h-4 w-4"></i>
+        </button>
+        <span class="h-4 w-px" style="background:var(--color-border-subtle);" aria-hidden="true"></span>
+        <button class="flex h-full flex-1 items-center justify-center" aria-label="关闭">
+          <i data-lucide="x" class="h-4 w-4"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- 1. Profile Header -->
+    <section class="profile-header" style="border-radius:0 0 var(--radius-lg) var(--radius-lg);">
+      <div class="profile-avatar">小明</div>
+      <p class="mt-2 font-bold" style="font-size:var(--text-xl);color:var(--color-text-primary);">小明</p>
+      <div class="flex items-center gap-1.5 mt-1">
+        <span class="profile-tag">职场转型者</span>
+        <span class="profile-tag profile-tag-green">健身达人</span>
+      </div>
+      <p class="mt-1" style="font-size:var(--text-sm);color:var(--color-text-secondary);">加入 LifePilot 23 天</p>
+      <p class="mt-1 line-clamp-2" style="font-size:var(--text-sm);color:var(--color-text-secondary);max-width:280px;">同时在推进 2 个人生计划</p>
+    </section>
+
+    <!-- 2. Stats Grid (multi-plan) -->
+    <section class="px-4 mt-3">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <span class="stat-value">23</span>
+          <span class="stat-unit">天</span>
+          <span class="stat-label">坚持天数</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-value">2</span>
+          <span class="stat-unit">个</span>
+          <span class="stat-label">活跃计划</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-value">156</span>
+          <span class="stat-unit">个</span>
+          <span class="stat-label">完成步骤</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-value">12</span>
+          <span class="stat-unit">天</span>
+          <span class="stat-label">连续打卡</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. My Plans Summary (NEW) -->
+    <section class="px-4 mt-5">
+      <div class="flex items-center gap-1.5 mb-3">
+        <i data-lucide="layers" class="h-4 w-4" style="color:var(--color-primary);"></i>
+        <span class="font-semibold" style="font-size:var(--text-base);color:var(--color-text-primary);">我的计划</span>
+      </div>
+      <div class="flex flex-col gap-3">
+
+        <!-- Plan Card 1: Career transition -->
+        <div class="plan-card" data-dom-id="settings-plan">
+          <div class="plan-icon-circle" style="background:var(--color-primary-100);color:var(--color-primary);">
+            <i data-lucide="briefcase" class="h-5 w-5"></i>
+          </div>
+          <div class="plan-info">
+            <span class="plan-name">职业转型</span>
+            <span class="plan-progress-text">35% — 第3周/共12周</span>
+            <div class="plan-progress-bar">
+              <div class="plan-progress-fill" style="width:35%;background:var(--color-primary);"></div>
+            </div>
+          </div>
+          <div class="flex flex-col items-end gap-1.5">
+            <span class="plan-status-chip" style="background:var(--color-primary-100);color:var(--color-primary-600);">进行中</span>
+            <i data-lucide="chevron-right" class="h-4 w-4" style="color:var(--color-text-tertiary);"></i>
+          </div>
+        </div>
+
+        <!-- Plan Card 2: Fitness -->
+        <div class="plan-card">
+          <div class="plan-icon-circle" style="background:rgba(90,143,92,0.1);color:var(--state-success);">
+            <i data-lucide="dumbbell" class="h-5 w-5"></i>
+          </div>
+          <div class="plan-info">
+            <span class="plan-name">健身习惯</span>
+            <span class="plan-progress-text">60% — 第6周/共8周</span>
+            <div class="plan-progress-bar">
+              <div class="plan-progress-fill" style="width:60%;background:var(--state-success);"></div>
+            </div>
+          </div>
+          <div class="flex flex-col items-end gap-1.5">
+            <span class="plan-status-chip" style="background:rgba(90,143,92,0.1);color:var(--state-success);">进行中</span>
+            <i data-lucide="chevron-right" class="h-4 w-4" style="color:var(--color-text-tertiary);"></i>
+          </div>
+        </div>
+
+        <!-- Add New Plan -->
+        <div class="plan-add-card">
+          <i data-lucide="plus" class="h-5 w-5" style="color:var(--color-text-tertiary);"></i>
+          <span style="font-size:var(--text-sm);color:var(--color-text-secondary);white-space:nowrap;">创建新计划</span>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- 4. Achievement Section -->
+    <section class="mt-5">
+      <div class="flex items-center gap-1.5 px-4">
+        <i data-lucide="star" class="h-4 w-4" style="color:var(--color-primary);"></i>
+        <span class="font-semibold" style="font-size:var(--text-base);color:var(--color-text-primary);">我的成就</span>
+      </div>
+      <div class="achievement-row">
+
+        <!-- Badge: 初启航 (earned) -->
+        <div class="badge-item">
+          <div class="badge-circle earned">
+            <i data-lucide="compass" class="h-5 w-5"></i>
+          </div>
+          <span class="badge-label">初启航</span>
+        </div>
+
+        <!-- Badge: 七日坚持 (earned) -->
+        <div class="badge-item">
+          <div class="badge-circle earned" style="background:var(--color-primary-50);border-color:var(--color-primary-400);color:var(--color-primary-400);">
+            <i data-lucide="flame" class="h-5 w-5"></i>
+          </div>
+          <span class="badge-label">七日坚持</span>
+        </div>
+
+        <!-- Badge: 百步行者 (earned) -->
+        <div class="badge-item">
+          <div class="badge-circle earned" style="background:rgba(90,143,92,0.1);border-color:var(--state-success);color:var(--state-success);">
+            <i data-lucide="footprints" class="h-5 w-5"></i>
+          </div>
+          <span class="badge-label">百步行者</span>
+        </div>
+
+        <!-- Badge: 社交达人 (in-progress) -->
+        <div class="badge-item">
+          <div class="badge-circle in-progress">
+            <i data-lucide="message-circle" class="h-5 w-5"></i>
+          </div>
+          <span class="badge-label">社交达人 2/3</span>
+        </div>
+
+        <!-- Badge: 月度勇士 (locked) -->
+        <div class="badge-item locked">
+          <div class="badge-circle locked">
+            <i data-lucide="shield" class="h-5 w-5"></i>
+          </div>
+          <span class="badge-label">月度勇士</span>
+        </div>
+
+        <!-- Badge: 方向大师 (locked) -->
+        <div class="badge-item locked">
+          <div class="badge-circle locked">
+            <i data-lucide="map" class="h-5 w-5"></i>
+          </div>
+          <span class="badge-label">方向大师</span>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- 5. Settings List (no "我的计划" here, moved to dedicated section above) -->
+    <section class="px-4 mt-5 pb-6">
+      <div class="settings-list">
+
+        <div class="settings-item" data-dom-id="settings-reminder">
+          <span class="settings-icon"><i data-lucide="bell" class="h-5 w-5"></i></span>
+          <span class="settings-label">提醒设置</span>
+          <span class="settings-chevron"><i data-lucide="chevron-right" class="h-4 w-4"></i></span>
+        </div>
+
+        <div class="settings-item" data-dom-id="settings-stats">
+          <span class="settings-icon"><i data-lucide="bar-chart-3" class="h-5 w-5"></i></span>
+          <span class="settings-label">数据统计</span>
+          <span class="settings-chevron"><i data-lucide="chevron-right" class="h-4 w-4"></i></span>
+        </div>
+
+        <div class="settings-item" data-dom-id="settings-about">
+          <span class="settings-icon"><i data-lucide="info" class="h-5 w-5"></i></span>
+          <span class="settings-label">关于 LifePilot</span>
+          <span class="settings-chevron"><i data-lucide="chevron-right" class="h-4 w-4"></i></span>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Bottom spacing -->
+    <div style="height:var(--space-xl);"></div>
+
+  </main>
+
+  <!-- Bottom Tab Bar -->
+  <nav class="tab-bar" role="tablist" aria-label="Main navigation">
+
+    <a class="tab-item"
+       data-tab-key="home"
+       data-nav-key="home"
+       data-dom-id="tab-home"
+       role="tab"
+       aria-selected="false"
+       href="./home.html">
+      <span class="tab-icon" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" fill="none"/></svg>
+      </span>
+      <span class="tab-label">首页</span>
+    </a>
+
+    <a class="tab-item"
+       data-tab-key="plan"
+       data-nav-key="plan"
+       data-dom-id="tab-plan"
+       role="tab"
+       aria-selected="false"
+       href="./plan-timeline.html">
+      <span class="tab-icon" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+      </span>
+      <span class="tab-label">规划</span>
+    </a>
+
+    <a class="tab-item"
+       data-tab-key="task"
+       data-nav-key="task"
+       data-dom-id="tab-task"
+       role="tab"
+       aria-selected="false"
+       href="./daily-task.html">
+      <span class="tab-icon" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      </span>
+      <span class="tab-label">任务</span>
+    </a>
+
+    <a class="tab-item"
+       data-tab-key="profile"
+       data-nav-key="profile"
+       data-dom-id="tab-profile"
+       role="tab"
+       aria-selected="true"
+       data-active="true"
+       href="./profile-multi.html">
+      <span class="tab-icon" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      </span>
+      <span class="tab-label">我的</span>
+    </a>
+
+  </nav>
+
+</div>
+
+</main>
+    <script>lucide.createIcons();</script>
+</body>
+</html>

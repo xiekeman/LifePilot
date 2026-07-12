@@ -1,0 +1,21 @@
+{
+  "name": "lifepilot",
+  "version": "1.0.0",
+  "description": "LifePilot · 人生引航员 - 把改变拆成每天可做的一小步",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "lucide": "^1.24.0",
+    "pinia": "^2.2.2",
+    "vue": "^3.5.39"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.1.2",
+    "vite": "^5.4.2",
+    "vite-plugin-pwa": "^0.20.5"
+  }
+}

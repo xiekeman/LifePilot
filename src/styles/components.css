@@ -1,0 +1,777 @@
+/* ============================================================
+   LifePilot · Components
+   组件样式：identity / plan / milestone / step / settings /
+   chat / ai-settings
+   ============================================================ */
+
+/* === Identity Grid (身份卡片) === */
+.identity-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-md);
+}
+
+.identity-card {
+  position: relative;
+  background: var(--color-bg-secondary);
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  cursor: pointer;
+  transition: transform 0.2s var(--ease-soft),
+    box-shadow 0.2s var(--ease-soft),
+    border-color 0.2s var(--ease-soft),
+    background 0.2s var(--ease-soft);
+}
+
+.identity-card:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+.identity-card[data-selected="true"],
+.identity-card.is-selected {
+  border-color: var(--color-primary);
+  background: var(--color-primary-subtle);
+}
+
+.identity-card-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-full);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-primary-50);
+  color: var(--color-primary);
+  transition: transform 0.25s var(--ease-soft);
+}
+
+.identity-card:hover .identity-card-icon {
+  transform: scale(1.08) rotate(4deg);
+}
+
+.identity-card-label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-primary);
+  text-align: center;
+}
+
+.identity-card-desc {
+  font-size: var(--text-xs);
+  color: var(--color-text-tertiary);
+  text-align: center;
+}
+
+.identity-card-check {
+  position: absolute;
+  top: var(--space-sm);
+  right: var(--space-sm);
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+  color: var(--color-text-inverse);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: pop 0.3s var(--ease-soft);
+}
+
+/* === Plan Pill (计划胶囊) === */
+.plan-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  border-radius: var(--radius-full);
+  padding: 6px var(--space-md);
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border);
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  transition: transform 0.2s var(--ease-soft);
+}
+
+.plan-pill:active {
+  transform: scale(0.96);
+}
+
+.plan-pill[data-active="true"],
+.plan-pill.is-active {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-text-inverse);
+}
+
+.plan-pill--add {
+  border-style: dashed;
+  color: var(--color-text-tertiary);
+  background: transparent;
+}
+
+.plan-pill--add:active {
+  transform: scale(0.96);
+}
+
+/* === Plan Card === */
+.plan-card {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-secondary);
+  padding: var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  cursor: pointer;
+  transition: transform 0.2s var(--ease-soft),
+    box-shadow 0.2s var(--ease-soft);
+}
+
+.plan-card:active {
+  transform: scale(0.98);
+}
+
+/* === Plan Switcher Card === */
+.plan-switcher-card {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-secondary);
+  padding: var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  cursor: pointer;
+  transition: transform 0.2s var(--ease-soft),
+    box-shadow 0.2s var(--ease-soft);
+}
+
+.plan-switcher-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.plan-switcher-card:active {
+  transform: scale(0.98);
+}
+
+.plan-switcher-card[data-active="true"],
+.plan-switcher-card.is-active {
+  border-color: var(--color-primary);
+  background: var(--color-primary-subtle);
+}
+
+/* === Phase Tabs === */
+.phase-tabs {
+  display: flex;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-bottom: 1px solid var(--color-border-subtle);
+  gap: var(--space-xs);
+  padding: 0 var(--space-lg);
+  scrollbar-width: none;
+}
+
+.phase-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.phase-tab-btn {
+  flex-shrink: 0;
+  padding: var(--space-sm) var(--space-md);
+  background: none;
+  border: none;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  position: relative;
+  transition: color 0.2s var(--ease-soft),
+    background 0.2s var(--ease-soft);
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+}
+
+.phase-tab-btn:hover {
+  background: var(--color-bg-tertiary);
+}
+
+.phase-tab-btn[data-active="true"],
+.phase-tab-btn.is-active {
+  color: var(--color-primary);
+  border-bottom-color: var(--color-primary);
+  font-weight: 600;
+}
+
+/* === Milestone Card === */
+.milestone-card {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-secondary);
+  overflow: hidden;
+  margin-bottom: var(--space-md);
+}
+
+.milestone-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-md) var(--space-lg);
+  cursor: pointer;
+  transition: background 0.2s var(--ease-soft);
+}
+
+.milestone-header:hover {
+  background: var(--color-bg-tertiary);
+}
+
+/* === Step Card === */
+.step-card {
+  display: flex;
+  gap: var(--space-md);
+  padding: var(--space-md) var(--space-lg);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.step-card:last-child {
+  border-bottom: none;
+}
+
+.step-checkbox {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.2s var(--ease-soft),
+    box-shadow 0.2s var(--ease-soft),
+    background 0.2s var(--ease-soft),
+    border-color 0.2s var(--ease-soft);
+  color: var(--color-text-inverse);
+}
+
+.step-checkbox:hover {
+  transform: scale(1.08);
+  box-shadow: var(--shadow-sm);
+}
+
+.step-checkbox[data-state="done"],
+.step-checkbox.is-done {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.step-checkbox[data-state="active"],
+.step-checkbox.is-active {
+  border-color: var(--color-primary);
+}
+
+.step-checkbox[data-state="locked"],
+.step-checkbox.is-locked {
+  background: var(--color-neutral-200);
+  border-color: var(--color-neutral-200);
+  cursor: not-allowed;
+  color: var(--color-text-tertiary);
+}
+
+.step-checkbox[data-state="locked"]:hover,
+.step-checkbox.is-locked:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+.step-content {
+  flex: 1 1 0%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+/* === Settings Item === */
+.settings-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-md) var(--space-lg);
+  cursor: pointer;
+  transition: background 0.2s var(--ease-soft);
+}
+
+.settings-item:active {
+  background: var(--color-bg-tertiary);
+}
+
+.settings-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  color: var(--color-text-secondary);
+}
+
+.settings-label {
+  flex: 1 1 0%;
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+}
+
+.settings-value {
+  font-size: var(--text-sm);
+  color: var(--color-text-tertiary);
+}
+
+.settings-chevron {
+  color: var(--color-text-tertiary);
+  display: flex;
+  align-items: center;
+}
+
+/* === Archived Toggle === */
+.archived-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-md) var(--space-lg);
+  font-size: var(--text-xs);
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  transition: background 0.2s var(--ease-soft);
+}
+
+.archived-toggle:hover {
+  background: var(--color-bg-tertiary);
+}
+
+/* === Chat Bubbles === */
+.chat-bubble-ai {
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+  border-radius: var(--radius-xl);
+  border-bottom-left-radius: var(--radius-sm);
+  padding: 10px var(--space-md);
+  line-height: 1.6;
+  font-size: var(--text-sm);
+  max-width: 75%;
+  box-shadow: var(--shadow-sm);
+}
+
+.chat-bubble-user {
+  background: var(--color-primary);
+  color: var(--color-text-inverse);
+  border-radius: var(--radius-xl);
+  border-bottom-right-radius: var(--radius-sm);
+  padding: 10px var(--space-md);
+  line-height: 1.6;
+  font-size: var(--text-sm);
+  max-width: 75%;
+  align-self: flex-end;
+}
+
+/* === Chat Input === */
+.chat-input-field {
+  width: 100%;
+  height: 40px;
+  padding-left: var(--space-md);
+  padding-right: 36px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+  color: var(--color-text-primary);
+  font-size: var(--text-sm);
+  transition: border-color 0.2s var(--ease-soft);
+}
+
+.chat-input-field::placeholder {
+  color: var(--color-text-tertiary);
+}
+
+.chat-input-field:focus {
+  outline: none;
+  border-color: var(--color-primary-200);
+}
+
+.chat-clear-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-full);
+  background: var(--color-neutral-400);
+  color: var(--color-text-inverse);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.2s var(--ease-soft);
+}
+
+.chat-clear-btn:hover {
+  background: var(--color-neutral-600);
+}
+
+/* === Chat Prompt / Plan / Jump Buttons === */
+.chat-prompt-btn {
+  text-align: left;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-md);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: background 0.2s var(--ease-soft),
+    transform 0.2s var(--ease-soft),
+    border-color 0.2s var(--ease-soft);
+}
+
+.chat-prompt-btn:hover {
+  background: var(--color-primary-50);
+  border-color: var(--color-primary-200);
+  transform: translateX(2px);
+}
+
+.chat-prompt-btn:active {
+  transform: translateX(2px) scale(0.99);
+}
+
+.chat-plan-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  width: 100%;
+  height: 50px;
+  background: linear-gradient(135deg, var(--color-primary-400) 0%, var(--color-primary-600) 100%);
+  color: var(--color-text-inverse);
+  border-radius: var(--radius-lg);
+  font-size: var(--text-base);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(196, 101, 42, 0.28),
+    0 1px 3px rgba(196, 101, 42, 0.18);
+  transition: transform 0.2s var(--ease-soft),
+    box-shadow 0.2s var(--ease-soft),
+    filter 0.2s var(--ease-soft);
+}
+
+/* 闪光扫过效果 */
+.chat-plan-btn::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.25), transparent);
+  animation: plan-btn-shimmer 2.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes plan-btn-shimmer {
+  0%, 100% { left: -100%; }
+  60%, 100% { left: 200%; }
+}
+
+.chat-plan-btn svg,
+.chat-plan-btn i {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.chat-plan-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
+  box-shadow: 0 6px 16px rgba(196, 101, 42, 0.36),
+    0 2px 4px rgba(196, 101, 42, 0.22);
+}
+
+.chat-plan-btn:active {
+  transform: scale(0.98);
+  box-shadow: 0 2px 6px rgba(196, 101, 42, 0.24);
+}
+
+.chat-plan-btn:disabled {
+  cursor: not-allowed;
+  filter: saturate(0.6) brightness(0.9);
+  transform: none;
+  box-shadow: 0 2px 4px rgba(196, 101, 42, 0.12);
+}
+
+.chat-plan-btn:disabled::before {
+  display: none;
+}
+
+/* loading spinner */
+.chat-plan-btn:disabled svg,
+.chat-plan-btn:disabled i {
+  animation: plan-btn-spin 0.9s linear infinite;
+}
+
+@keyframes plan-btn-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-plan-btn::before,
+  .chat-plan-btn:disabled svg,
+  .chat-plan-btn:disabled i {
+    animation: none;
+  }
+}
+
+.chat-jump-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-md) var(--space-lg);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-primary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform 0.2s var(--ease-soft),
+    box-shadow 0.2s var(--ease-soft),
+    border-color 0.2s var(--ease-soft);
+}
+
+.chat-jump-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--color-primary-200);
+}
+
+.chat-jump-btn:active {
+  transform: scale(0.99);
+  box-shadow: var(--shadow-sm);
+}
+
+/* === AI Settings Card === */
+.ai-settings-card {
+  max-width: 380px;
+  margin: 0 auto;
+  background: var(--color-bg-secondary);
+  border-radius: var(--radius-lg);
+  padding: var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.ai-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.ai-form-label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.ai-form-input {
+  width: 100%;
+  height: 40px;
+  padding: 0 var(--space-md);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+  color: var(--color-text-primary);
+  font-size: var(--text-sm);
+  transition: border-color 0.2s var(--ease-soft);
+}
+
+.ai-form-input:focus {
+  outline: none;
+  border-color: var(--color-primary-200);
+}
+
+.ai-form-input::placeholder {
+  color: var(--color-text-tertiary);
+}
+
+/* === AI Provider Grid === */
+.ai-provider-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-sm);
+}
+
+.ai-provider-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  padding: var(--space-md);
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--color-border);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.2s var(--ease-soft),
+    background 0.2s var(--ease-soft),
+    transform 0.2s var(--ease-soft);
+}
+
+.ai-provider-btn:hover {
+  border-color: var(--color-primary-200);
+  background: var(--color-primary-50, var(--color-primary-subtle));
+}
+
+.ai-provider-btn:active {
+  transform: scale(0.97);
+}
+
+.ai-provider-btn[data-active="true"],
+.ai-provider-btn.is-active {
+  border-color: var(--color-primary);
+  background: var(--color-primary-subtle);
+  box-shadow: 0 0 0 3px rgba(196, 101, 42, 0.12);
+}
+
+/* === AI Toggle (开关) === */
+.ai-toggle {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  border-radius: var(--radius-full);
+  background: var(--color-neutral-300);
+  border: none;
+  cursor: pointer;
+  transition: background 0.25s var(--ease-soft);
+  flex-shrink: 0;
+}
+
+.ai-toggle::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-full);
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.25s var(--ease-soft);
+}
+
+.ai-toggle[data-on="true"],
+.ai-toggle.is-on {
+  background: var(--color-primary);
+}
+
+.ai-toggle[data-on="true"]::after,
+.ai-toggle.is-on::after {
+  transform: translateX(20px);
+}
+
+/* === AI Test Button === */
+.ai-test-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  width: 100%;
+  height: 40px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s var(--ease-soft),
+    border-color 0.2s var(--ease-soft),
+    transform 0.2s var(--ease-soft);
+}
+
+.ai-test-btn:hover {
+  background: var(--color-bg-tertiary);
+  border-color: var(--color-primary-200);
+}
+
+.ai-test-btn:active {
+  transform: scale(0.99);
+}
+
+.ai-test-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* === AI Streaming Indicator === */
+.ai-streaming-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px var(--space-sm);
+}
+
+.ai-streaming-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-text-tertiary);
+  animation: ai-streaming-bounce 1.2s var(--ease-soft) infinite;
+}
+
+.ai-streaming-dot:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.ai-streaming-dot:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+/* === Keyframes === */
+@keyframes pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes ai-streaming-bounce {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.5;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
