@@ -144,6 +144,22 @@
                 <i :data-lucide="chatStore.generatingPlan ? 'loader' : 'sparkles'"></i>
                 <span>{{ chatStore.generatingPlan ? '正在生成...' : '生成我的执行计划' }}</span>
               </button>
+              <!-- 生成失败提示 + 重试按钮 -->
+              <div v-if="planGenError" class="chat-plan-error">
+                <div class="chat-plan-error-header">
+                  <i data-lucide="alert-circle"></i>
+                  <span>计划生成失败</span>
+                </div>
+                <p class="chat-plan-error-msg">AI 服务暂时不可用，请重试或检查网络连接。</p>
+                <button
+                  class="chat-plan-error-retry"
+                  :disabled="chatStore.generatingPlan"
+                  @click="onGenerateClick"
+                >
+                  <i data-lucide="rotate-ccw"></i>
+                  <span>重试生成</span>
+                </button>
+              </div>
             </div>
 
             <!-- Card: Plan Done -->
@@ -390,24 +406,26 @@ async function onRetryAI() {
   scrollChatToBottom()
 }
 
+const planGenError = ref(false)
+
 async function confirmGeneratePlan() {
   if (chatStore.generatingPlan) return
   chatStore.generatingPlan = true
+  planGenError.value = false
   try {
     const dialog = chatStore.dialog
     let plan = null
 
-    // 必须使用 AI 生成计划，不回退到模板
     try {
       plan = await aiStore.aiGeneratePlan(dialog)
     } catch (e) {
       appStore.logError('ai-generate-plan', e)
-      appStore.toast('AI 生成失败：' + ((e && e.message) || '未知错误'), 'error')
+      planGenError.value = true
       plan = null
     }
 
     if (!plan) {
-      // AI 失败时不生成计划，等待用户重试
+      // AI 失败时不生成计划，显示重试按钮
       return
     }
 
@@ -428,7 +446,7 @@ async function confirmGeneratePlan() {
     scrollChatToBottom()
   } catch (e) {
     appStore.logError('confirmGeneratePlan', e)
-    appStore.toast('生成计划失败', 'error')
+    planGenError.value = true
   } finally {
     chatStore.generatingPlan = false
   }
@@ -829,6 +847,68 @@ onMounted(() => {
 .chat-card-html :deep(.summary-row strong) {
   color: var(--color-text-primary);
   font-weight: 600;
+}
+
+/* === Plan Generation Error (inside plan-ready card) === */
+.chat-plan-error {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
+  background: rgba(181, 67, 58, 0.08);
+  border: 1px solid rgba(181, 67, 58, 0.2);
+  border-radius: var(--radius-md);
+}
+
+.chat-plan-error-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--state-error);
+}
+
+.chat-plan-error-header i,
+.chat-plan-error-header svg {
+  width: 16px;
+  height: 16px;
+}
+
+.chat-plan-error-msg {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+}
+
+.chat-plan-error-retry {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px var(--space-md);
+  background: var(--state-error);
+  color: var(--color-text-inverse);
+  border-radius: var(--radius-md);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.2s var(--ease-soft);
+}
+
+.chat-plan-error-retry:active {
+  transform: scale(0.97);
+}
+
+.chat-plan-error-retry:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.chat-plan-error-retry i,
+.chat-plan-error-retry svg {
+  width: 14px;
+  height: 14px;
 }
 
 /* === Card: Plan Done === */

@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import { computed } from 'vue';
 import { useAppStore } from './app';
-import { todayStr } from '../utils/date';
+import { todayStr, daysBetween } from '../utils/date';
 
 export const useAIStore = defineStore('ai', () => {
   const appStore = useAppStore();
@@ -291,11 +291,12 @@ export const useAIStore = defineStore('ai', () => {
       "name": "阶段名称",
       "milestones": [
         {
-          "weekLabel": "第X周",
           "title": "里程碑标题",
           "desc": "里程碑描述",
           "subTasks": [
-            {"title": "任务标题", "hint": "任务提示", "dayLabel": "第N天"}
+            {"title": "子任务标题", "hint": "提示", "dayOffset": 1},
+            {"title": "子任务标题", "hint": "提示", "dayOffset": 1},
+            {"title": "子任务标题", "hint": "提示", "dayOffset": 2}
           ]
         }
       ]
@@ -305,12 +306,14 @@ export const useAIStore = defineStore('ai', () => {
 
 要求：
 - 时长 ${dialog.duration} 天，强度 ${dialog.intensity || '标准'}
-- 生成合适数量的阶段（30天=1阶段，60天=2阶段，90天=3阶段）
-- 每个里程碑覆盖约5天，生成5个按天排列的子任务
-- 每个子任务必须带 dayLabel 字段，值为"第N天"（N从1开始递增到总天数）
-- 任务要具体、可执行、每日可做，不同天任务尽量不同
-- 第一个任务（第1天）应该是今天就能完成的简单任务
-- dayLabel 必须连续：第1天、第2天、第3天...直到第${dialog.duration}天`;
+- 生成合适数量的阶段（30天=3阶段，60天=3阶段，90天=3阶段），每阶段包含多个里程碑
+- 每个里程碑覆盖约3-5天
+- 【重要】每天生成 3-4 个子任务，共享同一个 dayOffset（如第1天有3个子任务，dayOffset 都是 1）
+- dayOffset 是整数，从 1 递增到 ${dialog.duration}，必须连续不跳号
+- 同一天的多个子任务应该涵盖不同方面（如早晨/白天/晚上，或身体/心理/行动）
+- 子任务要具体、可执行、简短（如"晨间拉伸5分钟"、"记录今天3个感恩瞬间"）
+- dayOffset=1 的子任务应该是今天就能完成的简单任务
+- 不同天的任务尽量不同，体现循序渐进`;
 
     const userPrompt = `目标方向：${GOAL_LABELS[dialog.goal] || dialog.goal || '个人成长'}
 时长：${dialog.duration || 30} 天
@@ -384,11 +387,16 @@ export const useAIStore = defineStore('ai', () => {
     return buildPlanFromAIJson(planJson, dialog.goal, dialog.duration, dialog.intensity, dialog.context);
   }
 
-  function buildPlanFromAIJson(aiPlan, goal, duration, intensity, ctx) {
+  function buildPlanFromAIJson(aiPlan, goal, duration, intensity) {
     const id = 'plan-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
     const now = Date.now();
     const today = todayStr();
-    const totalWeeks = Math.max(1, Math.ceil((duration || 30) / 7));
+    const totalDays = duration || 30;
+
+    // 校验 AI 返回的数据结构
+    if (!aiPlan || !Array.isArray(aiPlan.phases) || aiPlan.phases.length === 0) {
+      throw new Error('AI 返回的计划数据无效：缺少 phases 数组');
+    }
 
     const plan = {
       id,
@@ -396,7 +404,7 @@ export const useAIStore = defineStore('ai', () => {
       subtitle: aiPlan.subtitle || 'AI 生成',
       icon: aiPlan.icon || 'sparkles',
       currentWeek: 1,
-      totalWeeks,
+      totalWeeks: Math.max(1, Math.ceil(totalDays / 7)),
       progressPercent: 0,
       accent: 'var(--color-primary)',
       iconBg: 'var(--color-primary-100)',
@@ -407,60 +415,130 @@ export const useAIStore = defineStore('ai', () => {
       archived: false,
       meta: {
         goal: goal || 'general',
-        duration: duration || 30,
+        duration: totalDays,
         intensity: intensity || 'standard',
         startDate: today,
-        lastAdvancedDate: today,
         createdAt: now,
         aiGenerated: true
       },
       phases: []
     };
 
-    let isFirstMilestone = true;
-    let globalDayCounter = 0;
+    // 解析 phases，校验每层结构，自动补全 dayOffset
+    let autoDayOffset = 0; // 自动递增的 dayOffset（当 AI 未返回时使用）
+    let prevDayOffset = 0;
 
-    if (Array.isArray(aiPlan.phases)) {
-      plan.phases = aiPlan.phases.map((phase, pi) => {
-        const milestones = Array.isArray(phase.milestones) ? phase.milestones.map((ms, mi) => {
-          const milestone = {
-            weekLabel: ms.weekLabel || `第${pi + 1}.${mi + 1}周`,
-            title: ms.title || '里程碑',
-            desc: ms.desc || '',
-            status: isFirstMilestone ? 'active' : 'locked',
-            subTasks: []
-          };
+    plan.phases = aiPlan.phases.map((phase, pi) => {
+      if (!Array.isArray(phase.milestones)) {
+        return { name: phase.name || `阶段 ${pi + 1}`, milestones: [] };
+      }
+      const milestones = phase.milestones.map((ms, mi) => {
+        const milestone = {
+          title: ms.title || `里程碑 ${mi + 1}`,
+          desc: ms.desc || '',
+          status: 'locked', // 后面根据 dayOffset 判断
+          subTasks: []
+        };
 
-          if (Array.isArray(ms.subTasks)) {
-            milestone.subTasks = ms.subTasks.map((t, ti) => {
-              globalDayCounter++;
-              // 优先使用 AI 返回的 dayLabel，否则自动生成
-              const dayLabel = t.dayLabel || `第${globalDayCounter}天`;
-              return {
-                id: `${id}-s${pi}-${mi}-${ti}-${Math.random().toString(36).slice(2, 6)}`,
-                title: t.title || `任务 ${ti + 1}`,
-                status: (isFirstMilestone && ti === 0) ? 'active' : 'locked',
-                hint: t.hint || '',
-                dayLabel,
-                completedAt: null
-              };
-            });
+        if (!Array.isArray(ms.subTasks)) {
+          return milestone;
+        }
+
+        milestone.subTasks = ms.subTasks.map((t, ti) => {
+          // 确定 dayOffset：优先用 AI 返回的，否则自动递增
+          let dayOffset;
+          if (typeof t.dayOffset === 'number' && t.dayOffset > 0) {
+            dayOffset = t.dayOffset;
+          } else if (typeof t.dayOffset === 'string') {
+            const parsed = parseInt(t.dayOffset, 10);
+            dayOffset = isNaN(parsed) || parsed < 1 ? null : parsed;
+          } else {
+            dayOffset = null;
           }
 
-          isFirstMilestone = false;
-          return milestone;
-        }) : [];
-        return { name: phase.name || `阶段 ${pi + 1}`, milestones };
-      });
-    }
+          if (dayOffset === null) {
+            // AI 没返回 dayOffset，自动递增（同组任务共享）
+            // 简单策略：每个任务递增1
+            autoDayOffset++;
+            dayOffset = autoDayOffset;
+          }
 
-    // 设置 todayTaskTitle 为第一个 active 任务的标题
+          prevDayOffset = dayOffset;
+
+          return {
+            id: `${id}-s${pi}-${mi}-${ti}-${Math.random().toString(36).slice(2, 6)}`,
+            title: t.title || `任务 ${ti + 1}`,
+            status: 'locked', // 初始全 locked，由日期系统解锁
+            hint: t.hint || '',
+            dayOffset,
+            completedAt: null
+          };
+        });
+
+        return milestone;
+      });
+      return { name: phase.name || `阶段 ${pi + 1}`, milestones };
+    });
+
+    // 第1天的任务设为 active（今天是计划第1天）
+    unlockTasksByDayOffset(plan, 1);
+
+    // 设置 todayTaskTitle
     const firstActive = findFirstActiveTask(plan);
     if (firstActive) {
       plan.todayTaskTitle = firstActive.title;
     }
 
     return plan;
+  }
+
+  // 根据 dayOffset 解锁任务：dayOffset <= targetDayOffset 的非 done 任务设为 active
+  function unlockTasksByDayOffset(plan, targetDayOffset) {
+    if (!plan || !plan.phases) return;
+    let foundActiveMilestone = false;
+
+    for (const phase of plan.phases) {
+      if (!phase.milestones) continue;
+      for (const ms of phase.milestones) {
+        if (!ms.subTasks || ms.subTasks.length === 0) continue;
+
+        let hasActive = false;
+        let allDone = true;
+
+        for (const t of ms.subTasks) {
+          if (t.dayOffset <= targetDayOffset && t.status !== 'done') {
+            t.status = 'active';
+            hasActive = true;
+            allDone = false;
+          } else if (t.dayOffset > targetDayOffset && t.status !== 'done') {
+            t.status = 'locked';
+            allDone = false;
+          } else if (t.status !== 'done') {
+            allDone = false;
+          }
+        }
+
+        // 里程碑状态：有 active 任务 → active，全完成 → done，否则 locked
+        if (hasActive) {
+          ms.status = 'active';
+          foundActiveMilestone = true;
+        } else if (allDone) {
+          ms.status = 'done';
+        } else {
+          ms.status = 'locked';
+        }
+      }
+    }
+
+    // 如果没有 active 里程碑（计划全部完成），标记归档
+    if (!foundActiveMilestone) {
+      const hasAnyTask = plan.phases.some(p => p.milestones?.some(ms => ms.subTasks?.length > 0));
+      const allDone = plan.phases.every(p => p.milestones?.every(ms => ms.subTasks?.every(t => t.status === 'done')));
+      if (hasAnyTask && allDone) {
+        plan.archived = true;
+        plan.completedAt = Date.now();
+      }
+    }
   }
 
   function findFirstActiveTask(plan) {
@@ -490,7 +568,7 @@ export const useAIStore = defineStore('ai', () => {
         subTasks: (ms.subTasks || []).map(t => ({
           title: t.title,
           hint: t.hint,
-          dayLabel: t.dayLabel,
+          dayOffset: t.dayOffset,
           status: t.status
         }))
       }))
@@ -511,11 +589,10 @@ export const useAIStore = defineStore('ai', () => {
       "name": "阶段名称",
       "milestones": [
         {
-          "weekLabel": "第X周",
           "title": "里程碑标题",
           "desc": "里程碑描述",
           "subTasks": [
-            {"title": "任务标题", "hint": "任务提示", "dayLabel": "第N天"}
+            {"title": "子任务标题", "hint": "提示", "dayOffset": 1}
           ]
         }
       ]
@@ -525,9 +602,8 @@ export const useAIStore = defineStore('ai', () => {
 
 要求：
 - 原计划时长 ${duration} 天，强度 ${intensity}
-- 每个子任务必须带 dayLabel 字段，值为"第N天"（N从1递增到总天数）
-- dayLabel 必须连续：第1天、第2天...直到第${duration}天
-- 第一个任务（第1天）应该是今天就能完成的简单任务
+- 每天生成 3-4 个子任务，共享同一个 dayOffset
+- dayOffset 是整数，从 1 递增到 ${duration}，必须连续不跳号
 - 根据用户调整指令修改内容，未提及的部分保持合理`;
 
     const userPrompt = `原计划信息：
@@ -591,64 +667,73 @@ ${JSON.stringify(oldPhases, null, 2)}
     newPlan.subtitle = aiPlan.subtitle || oldPlan.subtitle;
     if (aiPlan.icon) newPlan.icon = aiPlan.icon;
 
-    // 构建旧任务标题到状态的映射（保留已完成状态）
-    const oldTaskStatus = new Map();
+    // 构建旧任务标题到已完成状态的映射
+    const oldDoneTasks = new Map();
     for (const ph of oldPlan.phases || []) {
       for (const ms of ph.milestones || []) {
         for (const t of ms.subTasks || []) {
           if (t.title && t.status === 'done') {
-            oldTaskStatus.set(t.title, t);
+            oldDoneTasks.set(t.title, t);
           }
         }
       }
     }
 
-    let isFirstMilestone = true;
-    let globalDayCounter = 0;
     const planId = oldPlan.id;
+    let autoDayOffset = 0;
 
     if (Array.isArray(aiPlan.phases)) {
       newPlan.phases = aiPlan.phases.map((phase, pi) => {
-        const milestones = Array.isArray(phase.milestones) ? phase.milestones.map((ms, mi) => {
+        if (!Array.isArray(phase.milestones)) {
+          return { name: phase.name || `阶段 ${pi + 1}`, milestones: [] };
+        }
+        const milestones = phase.milestones.map((ms, mi) => {
           const milestone = {
-            weekLabel: ms.weekLabel || `第${pi + 1}.${mi + 1}周`,
-            title: ms.title || '里程碑',
+            title: ms.title || `里程碑 ${mi + 1}`,
             desc: ms.desc || '',
-            status: isFirstMilestone ? 'active' : 'locked',
+            status: 'locked',
             subTasks: []
           };
 
-          if (Array.isArray(ms.subTasks)) {
-            milestone.subTasks = ms.subTasks.map((t, ti) => {
-              globalDayCounter++;
-              const dayLabel = t.dayLabel || `第${globalDayCounter}天`;
-              // 如果新任务标题与旧已完成任务匹配，保留 done 状态
-              const oldMatch = oldTaskStatus.get(t.title);
-              const status = oldMatch ? 'done' : (isFirstMilestone && ti === 0 ? 'active' : 'locked');
-              return {
-                id: `${planId}-s${pi}-${mi}-${ti}-${Math.random().toString(36).slice(2, 6)}`,
-                title: t.title || `任务 ${ti + 1}`,
-                status,
-                hint: t.hint || '',
-                dayLabel,
-                completedAt: oldMatch ? oldMatch.completedAt : null
-              };
-            });
-          }
+          if (!Array.isArray(ms.subTasks)) return milestone;
 
-          // 如果里程碑下所有任务都完成，标记里程碑为 done
-          if (milestone.subTasks.length > 0 && milestone.subTasks.every(t => t.status === 'done')) {
-            milestone.status = 'done';
-          }
+          milestone.subTasks = ms.subTasks.map((t, ti) => {
+            let dayOffset;
+            if (typeof t.dayOffset === 'number' && t.dayOffset > 0) {
+              dayOffset = t.dayOffset;
+            } else {
+              autoDayOffset++;
+              dayOffset = autoDayOffset;
+            }
 
-          isFirstMilestone = false;
+            const oldMatch = oldDoneTasks.get(t.title);
+            const status = oldMatch ? 'done' : 'locked';
+
+            return {
+              id: `${planId}-s${pi}-${mi}-${ti}-${Math.random().toString(36).slice(2, 6)}`,
+              title: t.title || `任务 ${ti + 1}`,
+              status,
+              hint: t.hint || '',
+              dayOffset,
+              completedAt: oldMatch ? oldMatch.completedAt : null
+            };
+          });
+
           return milestone;
-        }) : [];
+        });
         return { name: phase.name || `阶段 ${pi + 1}`, milestones };
       });
     }
 
-    // 更新 todayTaskTitle
+    // 基于当前日期重新解锁
+    const startDate = oldPlan.meta?.startDate;
+    if (startDate) {
+      const todayOffset = Math.max(1, daysBetween(startDate, todayStr()) + 1);
+      unlockTasksByDayOffset(newPlan, todayOffset);
+    } else {
+      unlockTasksByDayOffset(newPlan, 1);
+    }
+
     const firstActive = findFirstActiveTask(newPlan);
     newPlan.todayTaskTitle = firstActive ? firstActive.title : '';
 

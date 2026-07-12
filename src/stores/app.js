@@ -34,7 +34,7 @@ export const useAppStore = defineStore('app', () => {
   const showAchievementOverlay = ref(false);
 
   // computed
-  const activePlan = computed(() => state.plans.find(p => p.id === state.activePlanId) || {});
+  const activePlan = computed(() => state.plans.find(p => p.id === state.activePlanId) || null);
   const activePlans = computed(() => state.plans.filter(p => !p.archived));
   const archivedPlans = computed(() => state.plans.filter(p => p.archived));
 

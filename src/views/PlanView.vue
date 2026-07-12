@@ -90,9 +90,11 @@
             :key="idx"
             class="phase-tab-btn"
             :data-active="idx === activePhaseIdx"
+            :data-current="phaseHasTodayTask(phase)"
             @click="activePhaseIdx = idx"
           >
             {{ phase.name || `第${idx + 1}阶段` }}
+            <span v-if="phaseHasTodayTask(phase)" class="phase-today-dot"></span>
           </button>
         </nav>
 
@@ -119,24 +121,48 @@
             </div>
 
             <ul v-if="ms.subTasks && ms.subTasks.length" class="ms-tasks">
-              <li
-                v-for="(t, ti) in ms.subTasks"
-                :key="ti"
-                class="ms-task"
-                :data-state="t.status"
-              >
-                <template v-if="!editMode">
-                  <span class="task-dot" :data-state="t.status">
-                    <i v-if="t.status === 'done'" data-lucide="check"></i>
-                  </span>
-                  <span v-if="t.dayLabel" class="task-day-label">{{ t.dayLabel }}</span>
-                  <span class="task-title">{{ t.title }}</span>
+              <template v-if="!editMode">
+                <!-- 按天分组展示 -->
+                <template v-for="group in groupTasksByDay(ms.subTasks)" :key="group.dayOffset">
+                  <li class="ms-day-group" :data-unlocked="isDayUnlocked(group.dayOffset)">
+                    <div class="ms-day-header">
+                      <span class="ms-day-label">{{ group.dayLabel }}</span>
+                      <span v-if="group.dayOffset === todayDayOffset" class="ms-day-today">今天</span>
+                      <span v-else-if="!isDayUnlocked(group.dayOffset)" class="ms-day-locked">
+                        <i data-lucide="lock"></i>
+                      </span>
+                    </div>
+                    <!-- 已解锁：显示任务 -->
+                    <ul v-if="isDayUnlocked(group.dayOffset)" class="ms-day-tasks">
+                      <li
+                        v-for="(t, ti) in group.tasks"
+                        :key="ti"
+                        class="ms-task"
+                        :data-state="t.status"
+                      >
+                        <span class="task-dot" :data-state="t.status">
+                          <i v-if="t.status === 'done'" data-lucide="check"></i>
+                        </span>
+                        <span class="task-title">{{ t.title }}</span>
+                      </li>
+                    </ul>
+                    <!-- 未解锁：隐藏任务内容 -->
+                    <p v-else class="ms-day-locked-text">{{ group.tasks.length }} 个任务待解锁</p>
+                  </li>
                 </template>
-                <template v-else>
+              </template>
+              <template v-else>
+                <!-- 编辑模式：平铺所有任务 -->
+                <li
+                  v-for="(t, ti) in ms.subTasks"
+                  :key="ti"
+                  class="ms-task"
+                  :data-state="t.status"
+                >
                   <span class="task-dot" :data-state="t.status">
                     <i v-if="t.status === 'done'" data-lucide="check"></i>
                   </span>
-                  <span v-if="t.dayLabel" class="task-day-label">{{ t.dayLabel }}</span>
+                  <span class="task-day-label">第{{ t.dayOffset || 1 }}天</span>
                   <input
                     class="task-edit-input"
                     :value="t.title"
@@ -150,8 +176,8 @@
                   >
                     <i data-lucide="trash-2"></i>
                   </button>
-                </template>
-              </li>
+                </li>
+              </template>
             </ul>
 
             <!-- 编辑模式：添加任务按钮 -->
@@ -303,6 +329,7 @@ import { useAIStore } from '../stores/ai'
 import { useHaptics } from '../composables/useHaptics'
 import { usePullToRefresh } from '../composables/usePullToRefresh'
 import { useDateSystem } from '../composables/useDateSystem'
+import { todayStr, daysBetween } from '../utils/date'
 import SkeletonLoader from '../components/SkeletonLoader.vue'
 import PullToRefreshIndicator from '../components/PullToRefreshIndicator.vue'
 
@@ -339,21 +366,75 @@ const activePlans = computed(() => appStore.activePlans)
 
 const activePlan = computed(() => appStore.activePlan)
 
-const phases = computed(() => activePlan.value.phases || [])
+const phases = computed(() => activePlan.value?.phases || [])
 
 const currentMilestones = computed(() => {
   const phase = phases.value[activePhaseIdx.value]
   return (phase && phase.milestones) || []
 })
 
-// 切换计划时重置到第一阶段
+// 今天的 dayOffset
+const todayDayOffset = computed(() => {
+  const plan = activePlan.value
+  if (!plan || !plan.meta || !plan.meta.startDate) return 1
+  return Math.max(1, daysBetween(plan.meta.startDate, todayStr()) + 1)
+})
+
+// 自动定位到包含今天任务的阶段
 watch(
   () => appStore.state.activePlanId,
   () => {
-    activePhaseIdx.value = 0
     editMode.value = false
-  }
+    const plan = activePlan.value
+    if (!plan || !plan.phases) {
+      activePhaseIdx.value = 0
+      return
+    }
+    const offset = todayDayOffset.value
+    for (let pi = 0; pi < plan.phases.length; pi++) {
+      const ms = plan.phases[pi].milestones || []
+      for (const m of ms) {
+        if ((m.subTasks || []).some(t => t.dayOffset === offset)) {
+          activePhaseIdx.value = pi
+          return
+        }
+      }
+    }
+    activePhaseIdx.value = 0
+  },
+  { immediate: true }
 )
+
+// 判断某天是否已解锁（dayOffset <= todayDayOffset）
+function isDayUnlocked(dayOffset) {
+  return dayOffset <= todayDayOffset.value
+}
+
+// 判断阶段是否包含今天的任务
+function phaseHasTodayTask(phase) {
+  if (!phase || !phase.milestones) return false
+  const offset = todayDayOffset.value
+  for (const ms of phase.milestones) {
+    if ((ms.subTasks || []).some(t => t.dayOffset === offset)) return true
+  }
+  return false
+}
+
+// 按天分组任务（用于里程碑内展示）
+function groupTasksByDay(subTasks) {
+  if (!subTasks || !subTasks.length) return []
+  const groups = {}
+  for (const t of subTasks) {
+    const off = t.dayOffset || 0
+    if (!groups[off]) groups[off] = []
+    groups[off].push(t)
+  }
+  return Object.keys(groups).map(k => ({
+    dayOffset: parseInt(k, 10),
+    dayLabel: `第${parseInt(k, 10)}天`,
+    tasks: groups[k]
+  })).sort((a, b) => a.dayOffset - b.dayOffset)
+}
 
 function iconStyleOf(plan) {
   return {
@@ -505,12 +586,13 @@ function deleteTask(msIdx, taskIdx) {
 function addTask(msIdx) {
   if (!activePlan.value) return
   const planId = activePlan.value.id
+  // 新任务默认 dayOffset 为今天
   const newTask = {
     id: `${planId}-t-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     title: '新任务',
     status: 'locked',
     hint: '',
-    dayLabel: '',
+    dayOffset: todayDayOffset.value,
     completedAt: null
   }
   appStore.addTaskToMilestone(planId, activePhaseIdx.value, msIdx, newTask)
@@ -918,6 +1000,79 @@ onUnmounted(() => {
   padding: 1px 6px;
   border-radius: var(--radius-full);
   font-variant-numeric: tabular-nums;
+}
+
+/* 按天分组 */
+.ms-day-group {
+  padding: var(--space-sm) 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.ms-day-group:last-child {
+  border-bottom: none;
+}
+
+.ms-day-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-xs);
+}
+
+.ms-day-label {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ms-day-today {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--color-primary);
+  background: var(--color-primary-subtle);
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+}
+
+.ms-day-locked {
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-text-tertiary);
+}
+
+.ms-day-locked svg,
+.ms-day-locked i {
+  width: 12px;
+  height: 12px;
+}
+
+.ms-day-locked-text {
+  font-size: var(--text-xs);
+  color: var(--color-text-tertiary);
+  font-style: italic;
+  padding: var(--space-xs) 0;
+}
+
+.ms-day-tasks {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.ms-day-group[data-unlocked="false"] {
+  opacity: 0.6;
+}
+
+/* 阶段 tab 今天指示点 */
+.phase-today-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  margin-left: 4px;
+  vertical-align: middle;
 }
 
 .no-milestones {

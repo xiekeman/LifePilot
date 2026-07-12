@@ -5,8 +5,8 @@ export function useDateSystem() {
   const appStore = useAppStore();
 
   /**
-   * 跨日推进：遍历所有非归档计划，根据 startDate 和当前日期计算 currentWeek
-   * 如果跨日则推进，并连带推进里程碑
+   * 跨日推进：遍历所有非归档计划，根据 startDate 计算今天是第几天
+   * 自动解锁对应日期的任务（dayOffset <= todayOffset 的非 done 任务设为 active）
    */
   function advanceAllPlans() {
     const plans = appStore.state.plans || [];
@@ -20,17 +20,22 @@ export function useDateSystem() {
       const daysSinceStart = daysBetween(plan.meta.startDate, today);
       if (daysSinceStart < 0) continue; // 未来才开始
 
+      const todayOffset = daysSinceStart + 1; // 第1天 = 开始当天
+      const totalDays = plan.meta.duration || 30;
+      const clampedOffset = Math.min(todayOffset, totalDays);
+
+      // 更新 currentWeek
       const newWeek = Math.floor(daysSinceStart / 7) + 1;
       const totalWeeks = plan.totalWeeks || newWeek;
-      const clampedWeek = Math.min(newWeek, totalWeeks);
+      plan.currentWeek = Math.min(newWeek, totalWeeks);
 
-      if (clampedWeek !== plan.currentWeek) {
-        plan.currentWeek = clampedWeek;
-        plan.meta.lastAdvancedDate = today;
-        changed = true;
-        // 跨日推进时检查里程碑是否需要推进
-        advanceMilestoneIfNeeded(plan);
-      }
+      // 基于日期解锁任务
+      unlockTasksByDate(plan, clampedOffset);
+
+      // 更新进度
+      updatePlanProgress(plan);
+
+      changed = true;
     }
 
     if (changed) {
@@ -40,8 +45,63 @@ export function useDateSystem() {
   }
 
   /**
+   * 根据 dayOffset 解锁任务
+   * - dayOffset <= targetDayOffset 且非 done → active
+   * - dayOffset > targetDayOffset 且非 done → locked
+   * - 里程碑状态：有 active → active，全 done → done，否则 locked
+   */
+  function unlockTasksByDate(plan, targetDayOffset) {
+    if (!plan || !plan.phases) return;
+    let foundActiveMilestone = false;
+
+    for (const phase of plan.phases) {
+      if (!phase.milestones) continue;
+      for (const ms of phase.milestones) {
+        if (!ms.subTasks || ms.subTasks.length === 0) continue;
+
+        let hasActive = false;
+        let allDone = true;
+
+        for (const t of ms.subTasks) {
+          if (t.status === 'done') continue;
+          if (t.dayOffset <= targetDayOffset) {
+            t.status = 'active';
+            hasActive = true;
+            allDone = false;
+          } else {
+            t.status = 'locked';
+            allDone = false;
+          }
+        }
+
+        if (hasActive) {
+          ms.status = 'active';
+          foundActiveMilestone = true;
+        } else if (allDone) {
+          ms.status = 'done';
+        } else {
+          ms.status = 'locked';
+        }
+      }
+    }
+
+    // 全部完成 → 自动归档
+    if (!foundActiveMilestone) {
+      const hasAnyTask = plan.phases.some(p => p.milestones?.some(ms => ms.subTasks?.length > 0));
+      const allDone = plan.phases.every(p => p.milestones?.every(ms => ms.subTasks?.every(t => t.status === 'done')));
+      if (hasAnyTask && allDone) {
+        plan.archived = true;
+        plan.completedAt = Date.now();
+      }
+    }
+
+    // 更新 todayTaskTitle
+    const firstActive = findFirstActiveTask(plan);
+    plan.todayTaskTitle = firstActive ? firstActive.title : '今日已完成';
+  }
+
+  /**
    * 检查 streak 是否需要重置
-   * 如果 lastCheckInDate 既不是今天也不是昨天，重置 streak=0
    */
   function checkStreakReset() {
     const user = appStore.state.user;
@@ -60,22 +120,18 @@ export function useDateSystem() {
 
   /**
    * 完成任务时更新 streak
-   * 如果 lastCheckInDate != today：
-   *   - 若 lastCheckInDate == yesterday → streak + 1（延续连续）
-   *   - 否则 → streak = 1（断链重启）
-   *   - totalCheckIns++，lastCheckInDate = today
    */
   function updateStreakOnComplete() {
     const user = appStore.state.user;
     if (!user) return;
 
     const today = todayStr();
-    if (user.lastCheckInDate === today) return; // 今日已打卡
+    if (user.lastCheckInDate === today) return;
 
     if (user.lastCheckInDate === yesterdayStr()) {
       user.streak = (user.streak || 0) + 1;
     } else {
-      user.streak = 1; // 断链或首次
+      user.streak = 1;
     }
     user.totalCheckIns = (user.totalCheckIns || 0) + 1;
     user.lastCheckInDate = today;
@@ -83,70 +139,8 @@ export function useDateSystem() {
   }
 
   /**
-   * 检查里程碑是否需要推进到下一个
-   * 如果当前 active 里程碑所有子任务已完成，则推进到下一个里程碑
-   * - 当前里程碑标记为 done
-   * - 下一个里程碑标记为 active，并解锁其第一个子任务
-   * - 若无下一个里程碑，标记计划为已完成（archived）
+   * 更新计划进度（doneTasks / totalTasks * 100）
    */
-  function advanceMilestoneIfNeeded(plan) {
-    if (!plan || !plan.phases || !plan.phases.length) return false;
-
-    for (let pi = 0; pi < plan.phases.length; pi++) {
-      const phase = plan.phases[pi];
-      if (!phase.milestones || !phase.milestones.length) continue;
-
-      for (let mi = 0; mi < phase.milestones.length; mi++) {
-        const ms = phase.milestones[mi];
-
-        if (ms.status !== 'active') continue;
-
-        // 检查所有子任务是否完成
-        if (!ms.subTasks || !ms.subTasks.length) return false;
-        const allDone = ms.subTasks.every(t => t.status === 'done');
-        if (!allDone) return false;
-
-        // 当前里程碑完成
-        ms.status = 'done';
-
-        // 寻找下一个里程碑
-        let nextMs = null;
-        if (mi + 1 < phase.milestones.length) {
-          nextMs = phase.milestones[mi + 1];
-        } else if (pi + 1 < plan.phases.length && plan.phases[pi + 1].milestones && plan.phases[pi + 1].milestones.length) {
-          nextMs = plan.phases[pi + 1].milestones[0];
-        }
-
-        if (nextMs) {
-          nextMs.status = 'active';
-          // 解锁第一个子任务
-          if (nextMs.subTasks && nextMs.subTasks.length) {
-            // 把所有 locked 任务保持 locked，仅第一个设为 active
-            for (let i = 0; i < nextMs.subTasks.length; i++) {
-              if (i === 0) {
-                nextMs.subTasks[i].status = 'active';
-              } else if (nextMs.subTasks[i].status !== 'done') {
-                nextMs.subTasks[i].status = 'locked';
-              }
-            }
-            // 更新计划的今日任务标题
-            plan.todayTaskTitle = nextMs.subTasks[0].title;
-          }
-        } else {
-          // 计划所有里程碑完成 → 自动归档
-          plan.archived = true;
-          plan.completedAt = Date.now();
-        }
-
-        // 更新进度
-        updatePlanProgress(plan);
-        appStore.persist();
-        return true;
-      }
-    }
-    return false;
-  }
-
   function updatePlanProgress(plan) {
     if (!plan || !plan.phases) return;
     let totalTasks = 0;
@@ -162,10 +156,51 @@ export function useDateSystem() {
     plan.progressPercent = totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0;
   }
 
+  /**
+   * 获取今天该做的所有任务
+   */
+  function getTodayTasks(plan) {
+    if (!plan || !plan.meta || !plan.meta.startDate) return [];
+    const todayOffset = Math.max(1, daysBetween(plan.meta.startDate, todayStr()) + 1);
+    const tasks = [];
+    for (const phase of plan.phases || []) {
+      for (const ms of phase.milestones || []) {
+        for (const t of ms.subTasks || []) {
+          if (t.dayOffset === todayOffset) {
+            tasks.push({ ...t, milestoneTitle: ms.title });
+          }
+        }
+      }
+    }
+    return tasks;
+  }
+
+  /**
+   * 获取今天对应的 dayOffset
+   */
+  function getTodayOffset(plan) {
+    if (!plan || !plan.meta || !plan.meta.startDate) return 1;
+    return Math.max(1, daysBetween(plan.meta.startDate, todayStr()) + 1);
+  }
+
+  function findFirstActiveTask(plan) {
+    for (const phase of plan.phases || []) {
+      for (const ms of phase.milestones || []) {
+        for (const t of ms.subTasks || []) {
+          if (t.status === 'active') return t;
+        }
+      }
+    }
+    return null;
+  }
+
   return {
     advanceAllPlans,
     checkStreakReset,
     updateStreakOnComplete,
-    advanceMilestoneIfNeeded
+    updatePlanProgress,
+    unlockTasksByDate,
+    getTodayTasks,
+    getTodayOffset
   };
 }

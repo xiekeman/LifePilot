@@ -224,6 +224,7 @@ import SkeletonLoader from '../components/SkeletonLoader.vue'
 import PullToRefreshIndicator from '../components/PullToRefreshIndicator.vue'
 import CountUp from '../components/CountUp.vue'
 import { useAppStore } from '../stores/app'
+import { todayStr, daysBetween } from '../utils/date'
 
 const appStore = useAppStore()
 
@@ -297,9 +298,20 @@ const activeMilestone = computed(() => {
   return null
 })
 
-// 今日步骤（预览最多 3 个）
-const allSteps = computed(() => activeMilestone.value?.subTasks || [])
-const previewSteps = computed(() => allSteps.value.slice(0, 3))
+// 今日步骤：按 dayOffset 过滤今天的所有子任务
+const todayDayOffset = computed(() => {
+  const plan = activePlan.value
+  if (!plan || !plan.meta || !plan.meta.startDate) return 1
+  return Math.max(1, daysBetween(plan.meta.startDate, todayStr()) + 1)
+})
+
+const allSteps = computed(() => {
+  const plan = activePlan.value
+  if (!plan || !plan.phases) return []
+  // 取 active 里程碑的子任务作为今日预览
+  const ms = activeMilestone.value
+  return (ms && ms.subTasks) || []
+})
 const stepsTotalCount = computed(() => allSteps.value.length)
 const remainingStepsCount = computed(() => Math.max(0, stepsTotalCount.value - 3))
 
@@ -309,39 +321,58 @@ const allStepsDone = computed(() => {
   return list.every(t => t.status === 'done')
 })
 
-const planIcon = computed(() => activePlan.value.icon || 'compass')
-const planName = computed(() => activePlan.value.name || '我的计划')
-
-const iconStyle = computed(() => ({
-  background: activePlan.value.iconBg || 'var(--color-primary-100)',
-  color: activePlan.value.iconColor || 'var(--color-primary)'
+const planIcon = computed(() => activePlan.value?.icon || 'compass')
+const planName = computed(() => activePlan.value?.name || '我的计划')
+const planIconStyle = computed(() => ({
+  background: activePlan.value?.iconBg || 'var(--color-primary-100)',
+  color: activePlan.value?.iconColor || 'var(--color-primary)'
 }))
 
 const weekLabel = computed(() => {
-  const cw = activePlan.value.currentWeek || 1
-  const tw = activePlan.value.totalWeeks || cw
+  const plan = activePlan.value
+  if (!plan) return ''
+  const cw = plan.currentWeek || 1
+  const tw = plan.totalWeeks || cw
   return `第 ${cw}/${tw} 周`
 })
 
 const allMilestones = computed(() => {
   const plan = activePlan.value
-  if (!plan.phases) return []
+  if (!plan || !plan.phases) return []
   return plan.phases.flatMap(p => p.milestones || [])
 })
 
+// 统一进度：doneTasks / totalTasks
 const progressPercent = computed(() => {
   const plan = activePlan.value
-  if (plan.progressPercent) return plan.progressPercent
-  const all = allMilestones.value
-  if (!all.length) return 0
-  const done = all.filter(m => m.status === 'done').length
-  return Math.round((done / all.length) * 100)
+  if (!plan) return 0
+  let total = 0
+  let done = 0
+  for (const ph of plan.phases || []) {
+    for (const ms of ph.milestones || []) {
+      for (const t of ms.subTasks || []) {
+        total++
+        if (t.status === 'done') done++
+      }
+    }
+  }
+  return total > 0 ? Math.round((done / total) * 100) : 0
 })
 
 const progressText = computed(() => {
-  const all = allMilestones.value
-  const done = all.filter(m => m.status === 'done').length
-  return `${done}/${all.length} 里程碑`
+  const plan = activePlan.value
+  if (!plan) return ''
+  let total = 0
+  let done = 0
+  for (const ph of plan.phases || []) {
+    for (const ms of ph.milestones || []) {
+      for (const t of ms.subTasks || []) {
+        total++
+        if (t.status === 'done') done++
+      }
+    }
+  }
+  return `${done}/${total} 任务`
 })
 
 const weekTasksLabel = computed(() => {

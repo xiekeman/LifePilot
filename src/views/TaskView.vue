@@ -64,12 +64,12 @@
         </section>
 
         <!-- 计划已完成 -->
-        <section v-else-if="!activeMilestone" class="empty-state">
+        <section v-else-if="todayTasks.length === 0" class="empty-state">
           <div class="empty-icon-wrap">
             <i data-lucide="trophy" class="empty-icon"></i>
           </div>
-          <p class="empty-title">本计划已全部完成</p>
-          <p class="empty-desc">恭喜你走完了所有里程碑，开启新的旅程吧</p>
+          <p class="empty-title">今日任务已全部完成</p>
+          <p class="empty-desc">今天没有更多任务了，继续保持</p>
           <button class="empty-state-cta" @click="goToChat">
             <i data-lucide="message-circle"></i>
             <span>和 AI 聊聊下一步</span>
@@ -78,11 +78,11 @@
 
         <!-- 任务内容 -->
         <section v-else class="task-content">
-          <!-- 日期 + streak（精简，去除重复 Hero） -->
+          <!-- 日期 + streak -->
           <div class="task-meta-bar">
             <div class="meta-left">
               <p class="date-text">{{ dateStr }}</p>
-              <p class="joined-text">第 <CountUp :value="joinedDays" :duration="600" /> 天</p>
+              <p class="joined-text">计划第 <CountUp :value="todayDayOffset" :duration="600" /> 天</p>
             </div>
             <span v-if="streak > 0" class="streak-chip">
               <i data-lucide="flame"></i>
@@ -90,12 +90,12 @@
             </span>
           </div>
 
-          <!-- 当前里程碑信息 -->
+          <!-- 今日任务概览 -->
           <div class="milestone-info">
             <div class="ms-left">
-              <span class="ms-week">{{ activeMilestone.weekLabel }}</span>
-              <h2 class="ms-title">{{ activeMilestone.title }}</h2>
-              <p v-if="activeMilestone.desc" class="ms-desc">{{ activeMilestone.desc }}</p>
+              <span class="ms-week">第 {{ todayDayOffset }} 天</span>
+              <h2 class="ms-title">{{ todayMilestoneTitle }}</h2>
+              <p class="ms-desc">{{ todayDoneCount }}/{{ todayTasks.length }} 个子任务已完成</p>
             </div>
             <div class="progress-ring">
               <svg width="48" height="48" viewBox="0 0 48 48">
@@ -103,17 +103,21 @@
                 <circle class="progress-ring-circle" cx="24" cy="24" r="20" fill="none"
                         stroke="var(--color-primary)" stroke-width="3" stroke-linecap="round"
                         :stroke-dasharray="125.66"
-                        :stroke-dashoffset="125.66 * (1 - progressPercent / 100)"/>
+                        :stroke-dashoffset="125.66 * (1 - todayProgress / 100)"/>
                 <text x="24" y="24" text-anchor="middle" dominant-baseline="central"
-                      class="progress-ring-text">{{ progressPercent }}%</text>
+                      class="progress-ring-text">{{ todayProgress }}%</text>
               </svg>
             </div>
           </div>
 
-          <!-- 步骤列表 -->
+          <!-- 今日子任务列表 -->
           <div class="steps-card">
+            <div class="steps-card-header">
+              <span class="steps-day-label">第 {{ todayDayOffset }} 天的子任务</span>
+              <span class="steps-count">{{ todayDoneCount }}/{{ todayTasks.length }}</span>
+            </div>
             <div
-              v-for="(step, idx) in steps"
+              v-for="(step, idx) in todayTasks"
               :key="step.id || idx"
               class="step-card"
               :data-state="step.status"
@@ -127,21 +131,6 @@
                 @click.stop="onStepClick(step)"
               >
                 <i v-if="step.status === 'done'" data-lucide="check"></i>
-                <!-- locked 状态使用 inline SVG 避免 vdom diff 问题 -->
-                <svg
-                  v-else-if="step.status === 'locked'"
-                  width="12"
-                  height="12"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                </svg>
               </button>
               <div class="step-content">
                 <p class="step-title" :class="{ 'is-done': step.status === 'done' }">{{ step.title }}</p>
@@ -151,8 +140,8 @@
             </div>
           </div>
 
-          <!-- 全部完成：反思输入（强化视觉） -->
-          <section v-if="allStepsDone && !reflectionSubmitted" class="reflection-section">
+          <!-- 全部完成：反思输入（可选，可跳过） -->
+          <section v-if="allTodayDone && !reflectionSubmitted" class="reflection-section">
             <div class="reflection-glow"></div>
             <div class="reflection-header">
               <div class="reflection-icon-wrap">
@@ -166,19 +155,24 @@
             <textarea
               v-model="reflectionText"
               class="reflection-input"
-              placeholder="今天的收获、挑战或感悟..."
+              placeholder="今天的收获、挑战或感悟...（可选）"
               rows="3"
             ></textarea>
-            <button class="submit-reflection-btn" :disabled="!reflectionText.trim()" @click="submitReflection">
-              <i data-lucide="send"></i>
-              <span>提交反思</span>
-            </button>
+            <div class="reflection-actions">
+              <button class="skip-reflection-btn" @click="skipReflection">
+                <span>跳过</span>
+              </button>
+              <button class="submit-reflection-btn" :disabled="!reflectionText.trim()" @click="submitReflection">
+                <i data-lucide="send"></i>
+                <span>提交反思</span>
+              </button>
+            </div>
           </section>
 
-          <!-- 已提交反思：等待庆祝 -->
+          <!-- 已提交/跳过反思 -->
           <section v-else-if="reflectionSubmitted && !showCelebration" class="reflection-done">
             <i data-lucide="check-circle-2"></i>
-            <p>反思已提交，继续加油</p>
+            <p>今日任务已完成，继续加油</p>
           </section>
 
           <!-- 底部快捷操作区 -->
@@ -264,7 +258,7 @@ import { useAppStore } from '../stores/app'
 import { useDateSystem } from '../composables/useDateSystem'
 import { useHaptics } from '../composables/useHaptics'
 import { usePullToRefresh } from '../composables/usePullToRefresh'
-import { todayStr } from '../utils/date'
+import { todayStr, daysBetween } from '../utils/date'
 import { getUpcomingAchievements, RARITY, achievements as allAchievements } from '../data/achievements'
 import CelebrationOverlay from '../components/CelebrationOverlay.vue'
 import CountUp from '../components/CountUp.vue'
@@ -298,7 +292,6 @@ const taskBodyRef = ref(null)
 const { refreshing, pullDistance, canRefresh, setContainer, cleanup } = usePullToRefresh({
   onRefresh: async () => {
     haptics.light()
-    // 重新检查日期系统推进
     dateSystem.advanceAllPlans()
     await new Promise(r => setTimeout(r, 600))
     haptics.success()
@@ -315,53 +308,72 @@ const hasPlans = computed(() => appStore.activePlans.length > 0)
 
 const activePlan = computed(() => appStore.activePlan)
 
-const planName = computed(() => activePlan.value.name || '今日任务')
+const planName = computed(() => activePlan.value?.name || '今日任务')
 
 const streak = computed(() => appStore.state.user?.streak || 0)
 
-const userName = computed(() => appStore.state.user?.name || '朋友')
-const greetingText = computed(() => {
-  const h = new Date().getHours()
-  if (h < 6) return '凌晨好'
-  if (h < 12) return '早上好'
-  if (h < 14) return '中午好'
-  if (h < 18) return '下午好'
-  return '晚上好'
-})
-const joinedDays = computed(() => {
-  const joined = appStore.state.user?.joinedAt
-  if (!joined) return 1
-  return Math.max(1, Math.ceil((Date.now() - joined) / (24 * 60 * 60 * 1000)))
+// 今天的 dayOffset（计划第几天）
+const todayDayOffset = computed(() => {
+  const plan = activePlan.value
+  if (!plan || !plan.meta || !plan.meta.startDate) return 1
+  return Math.max(1, daysBetween(plan.meta.startDate, todayStr()) + 1)
 })
 
-const activeMilestone = computed(() => {
+// 今天该做的所有子任务
+const todayTasks = computed(() => {
   const plan = activePlan.value
-  if (!plan || !plan.phases) return null
+  if (!plan || !plan.phases) return []
+  const offset = todayDayOffset.value
+  const tasks = []
   for (const phase of plan.phases) {
     if (!phase.milestones) continue
     for (const ms of phase.milestones) {
-      if (ms.status === 'active') return ms
+      if (!ms.subTasks) continue
+      for (const t of ms.subTasks) {
+        if (t.dayOffset === offset) {
+          tasks.push(t)
+        }
+      }
     }
   }
-  return null
+  return tasks
 })
 
-const steps = computed(() => activeMilestone.value?.subTasks || [])
+// 今天的里程碑标题（取第一个匹配的任务所在里程碑）
+const todayMilestoneTitle = computed(() => {
+  const plan = activePlan.value
+  if (!plan || !plan.phases) return '今日任务'
+  const offset = todayDayOffset.value
+  for (const phase of plan.phases) {
+    if (!phase.milestones) continue
+    for (const ms of phase.milestones) {
+      if (!ms.subTasks) continue
+      if (ms.subTasks.some(t => t.dayOffset === offset)) {
+        return ms.title
+      }
+    }
+  }
+  return '今日任务'
+})
 
-const allStepsDone = computed(() => {
-  const list = steps.value
+const todayDoneCount = computed(() => {
+  return todayTasks.value.filter(t => t.status === 'done').length
+})
+
+const allTodayDone = computed(() => {
+  const list = todayTasks.value
   if (!list.length) return false
   return list.every(t => t.status === 'done')
 })
 
-const progressPercent = computed(() => {
-  const s = steps.value
-  if (!s || s.length === 0) return 0
+const todayProgress = computed(() => {
+  const s = todayTasks.value
+  if (!s.length) return 0
   const done = s.filter(t => t.status === 'done').length
   return Math.round((done / s.length) * 100)
 })
 
-// 即将解锁的成就（进度最高的一个）
+// 即将解锁的成就
 const upcomingAchievement = computed(() => {
   const list = getUpcomingAchievements(appStore.state, 1)
   if (!list.length) return null
@@ -390,7 +402,7 @@ const upcomingAchievement = computed(() => {
   }
 })
 
-// ===== 监听切换计划/里程碑：重置本地状态 =====
+// ===== 监听切换计划：重置本地状态 =====
 watch(
   () => appStore.state.activePlanId,
   () => {
@@ -402,20 +414,19 @@ watch(
   }
 )
 
+// 监听 dayOffset 变化（跨日时重置反思状态）
 watch(
-  () => activeMilestone.value?.title,
+  () => todayDayOffset.value,
   () => {
-    // 里程碑切换时，重置反思状态（但保留已提交的庆祝状态由用户主动关闭）
-    if (!showCelebration.value) {
-      reflectionText.value = ''
-      reflectionSubmitted.value = false
-    }
+    reflectionText.value = ''
+    reflectionSubmitted.value = false
   }
 )
 
 // ===== 方法 =====
 function toggleSwitcher() {
   switcherOpen.value = !switcherOpen.value
+  haptics.light()
 }
 
 function onSwitchPlan(id) {
@@ -444,44 +455,37 @@ function completeStep(step) {
   step.status = 'done'
   step.completedAt = Date.now()
 
-  // 解锁下一个 locked 任务
-  const ms = activeMilestone.value
-  if (ms && ms.subTasks) {
-    const idx = ms.subTasks.indexOf(step)
-    if (idx >= 0 && idx + 1 < ms.subTasks.length) {
-      const next = ms.subTasks[idx + 1]
-      if (next.status === 'locked') {
-        next.status = 'active'
-      }
-    }
-    // 更新今日任务标题
-    const nextActive = ms.subTasks.find(t => t.status === 'active')
-    if (nextActive) {
-      activePlan.value.todayTaskTitle = nextActive.title
-    } else if (ms.subTasks.every(t => t.status === 'done')) {
-      activePlan.value.todayTaskTitle = '今日已完成'
-    }
-  }
-
   // 更新 streak
   const prevStreak = appStore.state.user?.streak || 0
   dateSystem.updateStreakOnComplete()
   const newStreak = appStore.state.user?.streak || 0
 
-  // 更新进度并持久化
+  // 实时更新计划进度
+  const plan = activePlan.value
+  if (plan) {
+    dateSystem.updatePlanProgress(plan)
+    // 更新 todayTaskTitle
+    const remaining = todayTasks.value.filter(t => t.status === 'active')
+    if (remaining.length > 0) {
+      plan.todayTaskTitle = remaining[0].title
+    } else if (allTodayDone.value) {
+      plan.todayTaskTitle = '今日已完成'
+    }
+  }
+
+  // 持久化
   appStore.persist()
 
   // 触发打卡动效
   triggerStepCelebration(newStreak, prevStreak)
 
-  // 检查成就解锁（延迟到打卡动效后触发，避免重叠）
+  // 检查成就解锁
   setTimeout(() => {
     appStore.checkAndUnlockAchievements()
   }, 1200)
 }
 
 function triggerStepCelebration(streak, prevStreak) {
-  // 连击文字
   if (streak > prevStreak) {
     stepCelebrateCombo.value = `第 ${streak} 天！`
     stepCelebrateSub.value = '连续打卡'
@@ -501,7 +505,7 @@ function dismissStepCelebration() {
 }
 
 function submitReflection() {
-  if (!allStepsDone.value) return
+  if (!allTodayDone.value) return
   const text = reflectionText.value.trim()
   if (!text) return
 
@@ -511,28 +515,54 @@ function submitReflection() {
   appStore.state.reflections.push({
     text,
     planId: appStore.state.activePlanId,
-    planName: activePlan.value.name,
-    milestoneTitle: activeMilestone.value?.title,
+    planName: activePlan.value?.name,
+    dayOffset: todayDayOffset.value,
     date: todayStr(),
     createdAt: Date.now()
   })
 
-  // 推进里程碑（若所有子任务已完成）
-  dateSystem.advanceMilestoneIfNeeded(activePlan.value)
-
-  // 持久化
   appStore.persist()
-
-  // 捕获明日预告（推进后的新活跃里程碑）
-  tomorrowPreview.value = activeMilestone.value
-
   reflectionSubmitted.value = true
   showCelebration.value = true
 
-  // 检查成就解锁（反思者、里程碑类等）
+  // 获取明日预告
+  const plan = activePlan.value
+  if (plan) {
+    const tomorrowOffset = todayDayOffset.value + 1
+    for (const phase of plan.phases || []) {
+      for (const ms of phase.milestones || []) {
+        if (ms.subTasks?.some(t => t.dayOffset === tomorrowOffset)) {
+          tomorrowPreview.value = { title: ms.title, desc: ms.desc }
+          break
+        }
+      }
+    }
+  }
+
   setTimeout(() => {
     appStore.checkAndUnlockAchievements()
   }, 800)
+}
+
+function skipReflection() {
+  if (!allTodayDone.value) return
+  haptics.light()
+  reflectionSubmitted.value = true
+  showCelebration.value = true
+
+  // 获取明日预告
+  const plan = activePlan.value
+  if (plan) {
+    const tomorrowOffset = todayDayOffset.value + 1
+    for (const phase of plan.phases || []) {
+      for (const ms of phase.milestones || []) {
+        if (ms.subTasks?.some(t => t.dayOffset === tomorrowOffset)) {
+          tomorrowPreview.value = { title: ms.title, desc: ms.desc }
+          break
+        }
+      }
+    }
+  }
 }
 
 function closeCelebration() {
@@ -919,6 +949,27 @@ onUnmounted(() => {
   overflow: hidden;
 }
 
+.steps-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-md) var(--space-lg);
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--color-bg-tertiary);
+}
+
+.steps-day-label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.steps-count {
+  font-size: var(--text-xs);
+  color: var(--color-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
 .step-card {
   display: flex;
   gap: var(--space-md);
@@ -1161,6 +1212,35 @@ onUnmounted(() => {
 .submit-reflection-btn svg {
   width: 16px;
   height: 16px;
+}
+
+/* 反思操作区 */
+.reflection-actions {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+.skip-reflection-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 0 var(--space-lg);
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-secondary);
+  border-radius: var(--radius-lg);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  border: 1px solid var(--color-border);
+  transition: background 0.2s var(--ease-soft);
+}
+
+.skip-reflection-btn:hover {
+  background: var(--color-bg-blur);
+}
+
+.skip-reflection-btn:active {
+  transform: scale(0.98);
 }
 
 /* 反思已提交（非庆祝状态） */
