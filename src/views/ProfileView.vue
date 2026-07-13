@@ -254,6 +254,38 @@
           </div>
         </div>
 
+        <!-- 显示设置组 -->
+        <div class="settings-group">
+          <p class="settings-group-title">显示设置</p>
+          <div class="settings-group-card">
+            <!-- Font Size -->
+            <div class="settings-item settings-item--font-size">
+              <span class="settings-icon"><i data-lucide="type"></i></span>
+              <span class="settings-label">字号</span>
+              <div class="font-size-segment">
+                <button
+                  class="font-size-btn"
+                  :data-active="(appStore.state.ui.fontSize || 'standard') === 'small'"
+                  @click.stop="appStore.setFontSize('small')"
+                  aria-label="小号字体"
+                >小</button>
+                <button
+                  class="font-size-btn"
+                  :data-active="(appStore.state.ui.fontSize || 'standard') === 'standard'"
+                  @click.stop="appStore.setFontSize('standard')"
+                  aria-label="标准字体"
+                >标准</button>
+                <button
+                  class="font-size-btn"
+                  :data-active="(appStore.state.ui.fontSize || 'standard') === 'large'"
+                  @click.stop="appStore.setFontSize('large')"
+                  aria-label="大号字体"
+                >大</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- 数据管理组 -->
         <div class="settings-group">
           <p class="settings-group-title">数据管理</p>
@@ -1142,7 +1174,8 @@ onMounted(() => {
   text-align: center;
   gap: var(--space-xs);
   padding: var(--space-xl) var(--space-lg) var(--space-lg);
-  background: linear-gradient(180deg, var(--color-primary-50) 0%, var(--color-primary-100) 100%);
+  background: linear-gradient(180deg, var(--color-bg-secondary) 0%, var(--color-bg-tertiary) 100%);
+  border: 1px solid var(--color-border-subtle);
   border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
 
@@ -1151,7 +1184,7 @@ onMounted(() => {
   width: 64px;
   height: 64px;
   border-radius: var(--radius-full);
-  background: linear-gradient(135deg, var(--color-primary-400), var(--color-primary-600));
+  background: linear-gradient(135deg, var(--color-primary), var(--color-primary-300));
   color: var(--color-text-inverse);
   display: flex;
   align-items: center;
@@ -1180,7 +1213,7 @@ onMounted(() => {
   padding: 2px 10px;
   border-radius: var(--radius-full);
   background: var(--color-primary-100);
-  color: var(--color-primary-600);
+  color: var(--color-primary-700);
   font-size: var(--text-xs);
   font-weight: 500;
 }
@@ -1862,7 +1895,7 @@ onMounted(() => {
 
 .modal-danger-btn:hover {
   transform: translateY(-1px);
-  background: #a03c34;
+  background: var(--color-danger);
   box-shadow: var(--shadow-md);
 }
 
@@ -1915,7 +1948,7 @@ onMounted(() => {
   align-items: flex-start;
   gap: var(--space-sm);
   padding: var(--space-sm) var(--space-md);
-  background: rgba(196, 154, 42, 0.1);
+  background: var(--color-warning-bg);
   border-radius: var(--radius-md);
   font-size: var(--text-xs);
   color: var(--state-warning);
@@ -1955,12 +1988,12 @@ onMounted(() => {
 }
 
 .notif-permission--granted {
-  background: rgba(90, 143, 92, 0.1);
+  background: var(--color-success-bg);
   color: var(--state-success);
 }
 
 .notif-permission--denied {
-  background: rgba(181, 67, 58, 0.1);
+  background: var(--color-danger-bg);
   color: var(--state-error);
 }
 
@@ -2005,7 +2038,7 @@ onMounted(() => {
   justify-content: space-between;
   gap: var(--space-lg);
   padding: var(--space-lg);
-  background: linear-gradient(135deg, var(--color-primary-50, var(--color-primary-100)) 0%, var(--color-bg-secondary) 100%);
+  background: linear-gradient(135deg, var(--color-bg-tertiary) 0%, var(--color-bg-secondary) 100%);
   border-radius: var(--radius-lg);
   margin-bottom: var(--space-md);
 }
@@ -2190,7 +2223,7 @@ onMounted(() => {
 }
 
 .stats-detail-row--highlight .stats-detail-value {
-  color: var(--color-primary-700);
+  color: var(--color-primary);
 }
 
 /* === 7 天活动图 === */
@@ -2233,7 +2266,7 @@ onMounted(() => {
 }
 
 .stats-bar-col.is-today .stats-bar {
-  background: linear-gradient(180deg, var(--color-primary) 0%, var(--color-primary-600) 100%);
+  background: linear-gradient(180deg, var(--color-primary) 0%, var(--color-primary) 100%);
   box-shadow: 0 0 0 2px rgba(196, 101, 42, 0.18);
 }
 
@@ -2367,20 +2400,31 @@ onMounted(() => {
   background: var(--color-bg-tertiary);
 }
 .heatmap-cell--1 {
-  background: rgba(196, 101, 42, 0.2);
+  background: rgba(196, 101, 42, 0.35);
   color: var(--color-text-secondary);
 }
 .heatmap-cell--2 {
-  background: rgba(196, 101, 42, 0.4);
+  background: rgba(196, 101, 42, 0.55);
   color: var(--color-text-inverse);
 }
 .heatmap-cell--3 {
-  background: rgba(196, 101, 42, 0.65);
+  background: rgba(236, 138, 74, 0.8);
   color: var(--color-text-inverse);
 }
 .heatmap-cell--4 {
   background: var(--color-primary);
   color: var(--color-text-inverse);
+}
+
+/* 深色模式下热力图提亮以保证可见性 */
+[data-theme="dark"] .heatmap-cell--1 {
+  background: rgba(243, 176, 122, 0.35);
+}
+[data-theme="dark"] .heatmap-cell--2 {
+  background: rgba(243, 176, 122, 0.55);
+}
+[data-theme="dark"] .heatmap-cell--3 {
+  background: rgba(243, 176, 122, 0.8);
 }
 
 .heatmap-legend {
@@ -2505,6 +2549,43 @@ onMounted(() => {
 
 .settings-item--danger .settings-icon {
   color: var(--state-error);
+}
+
+/* === Font Size Segment === */
+.settings-item--font-size {
+  gap: var(--space-md);
+}
+
+.font-size-segment {
+  display: flex;
+  background: var(--color-bg-tertiary);
+  border-radius: var(--radius-md);
+  padding: 2px;
+  flex-shrink: 0;
+}
+
+.font-size-btn {
+  padding: 5px 12px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background 0.2s var(--ease-soft),
+    color 0.2s var(--ease-soft),
+    box-shadow 0.2s var(--ease-soft);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.font-size-btn:active {
+  transform: scale(0.96);
+}
+
+.font-size-btn[data-active="true"] {
+  background: var(--color-bg-secondary);
+  color: var(--color-primary);
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
 }
 
 /* === 成就详情 === */

@@ -17,15 +17,67 @@ export const useNotificationsStore = defineStore('notifications', () => {
             for (const t of ms.subTasks || []) {
               if (t.status === 'active' || t.status === 'locked') {
                 hasAnyTask = true;
-                if (t.status === 'active') return false; // 仍有未完成任务
+                if (t.status === 'active') return false;
               }
             }
           }
         }
       }
     }
-    // 有任务且都完成 → true；无任务 → false（不提醒）
     return hasAnyTask;
+  }
+
+  /**
+   * 智能提醒：分析历史打卡时间，返回用户最常完成任务的时段
+   * @returns {number|null} 小时数（0-23），null 表示数据不足
+   */
+  function getGoldenHour() {
+    const plans = appStore.state.plans || [];
+    const hourCounts = new Array(24).fill(0);
+    let totalSamples = 0;
+
+    for (const plan of plans) {
+      for (const phase of plan.phases || []) {
+        for (const ms of phase.milestones || []) {
+          for (const t of ms.subTasks || []) {
+            if (t.status === 'done' && t.completedAt) {
+              const hour = new Date(t.completedAt).getHours();
+              hourCounts[hour]++;
+              totalSamples++;
+            }
+          }
+        }
+      }
+    }
+
+    // 至少需要 3 个样本才能判断
+    if (totalSamples < 3) return null;
+
+    // 找到完成次数最多的小时
+    let maxHour = 9;
+    let maxCount = 0;
+    for (let h = 6; h <= 23; h++) {
+      if (hourCounts[h] > maxCount) {
+        maxCount = hourCounts[h];
+        maxHour = h;
+      }
+    }
+    return maxHour;
+  }
+
+  /**
+   * 获取智能提醒时间（小时）
+   * 优先使用历史黄金时段，否则用用户设置的固定时间
+   */
+  function getSmartReminderHour() {
+    const cfg = appStore.state.notifications;
+    if (cfg?.smartReminderEnabled === false) {
+      // 用户关闭了智能提醒，使用固定时间
+      const [rh] = (cfg?.reminderTime || '09:00').split(':').map(Number);
+      return rh || 9;
+    }
+    const golden = getGoldenHour();
+    return golden !== null ? golden : 9;
   }
 
   function sendNotification(title, body) {
@@ -54,35 +106,53 @@ export const useNotificationsStore = defineStore('notifications', () => {
       if (cfg.permission !== 'granted') return;
 
       const now = new Date();
+      const currentHour = now.getHours();
       const currentMinutes = now.getHours() * 60 + now.getMinutes();
-      const [rh, rm] = (cfg.reminderTime || '09:00').split(':').map(Number);
-      const reminderMinutes = (rh || 9) * 60 + (rm || 0);
-
-      // 未到提醒时间
-      if (currentMinutes < reminderMinutes) return;
-
       const today = todayStr();
-      // 今天已提醒过
-      if (cfg.lastReminderDate === today) return;
+
+      // 记录已发送的提醒类型（用 lastReminderDate 的格式区分）
+      // 格式：'2026-07-12|golden' 或 '2026-07-12|fallback'
+      const lastRecord = cfg.lastReminderDate || '';
+      const [lastDate, lastType] = lastRecord.split('|');
+      const todayStrValue = today;
 
       const allDone = hasTodayCompletedTasks();
+      const goldenHour = getSmartReminderHour();
 
-      if (!allDone) {
-        sendNotification(
-          '今日任务提醒 ⏰',
-          '你还有未完成的任务，点击查看今日微步骤'
-        );
-      } else if (cfg.streakAlert) {
-        const user = appStore.state.user;
-        const streak = user ? user.streak || 0 : 0;
-        sendNotification(
-          '今日任务已完成 ✅',
-          `继续保持！当前连续打卡 ${streak} 天，你正在变得更好`
-        );
+      // 黄金时段提醒：到达黄金小时且今天还没发过 golden 提醒
+      if (currentHour >= goldenHour && lastType !== 'golden' && lastDate !== todayStrValue) {
+        if (!allDone) {
+          const goldenLabel = getGoldenHour() !== null ? '这是你常打卡的时段' : '';
+          sendNotification(
+            '今日任务提醒 ⏰',
+            goldenLabel ? `你还有未完成的任务。${goldenLabel}，趁现在完成吧！` : '你还有未完成的任务，点击查看今日微步骤'
+          );
+        } else if (cfg.streakAlert) {
+          const streak = appStore.state.user?.streak || 0;
+          sendNotification(
+            '今日任务已完成 ✅',
+            `继续保持！当前连续打卡 ${streak} 天，你正在变得更好`
+          );
+        }
+        cfg.lastReminderDate = `${todayStrValue}|golden`;
+        appStore.persist();
+        return;
       }
 
-      cfg.lastReminderDate = today;
-      appStore.persist();
+      // 兜底提醒：晚上 21:00 如果还没完成且没发过 fallback
+      const fallbackHour = 21;
+      if (currentHour >= fallbackHour && lastType !== 'fallback' && !allDone) {
+        // 如果已经发过 golden 但没发 fallback
+        const sentGoldenToday = lastDate === todayStrValue && lastType === 'golden';
+        if (!sentGoldenToday || lastType !== 'fallback') {
+          sendNotification(
+            '今日任务还没完成 🌙',
+            '今天还剩一点任务，现在完成还能延续打卡 streak！'
+          );
+          cfg.lastReminderDate = `${todayStrValue}|fallback`;
+          appStore.persist();
+        }
+      }
     } catch (e) {
       appStore.logError('checkAndNotify', e);
     }
@@ -114,7 +184,13 @@ export const useNotificationsStore = defineStore('notifications', () => {
         appStore.toast('请先授予通知权限', 'info');
         return;
       }
-      sendNotification('LifePilot 测试通知 🔔', '通知功能正常工作！');
+      const goldenHour = getSmartReminderHour();
+      const golden = getGoldenHour();
+      let body = '通知功能正常工作！';
+      if (golden !== null) {
+        body = `通知功能正常！你的黄金打卡时段是 ${golden}:00 左右`;
+      }
+      sendNotification('LifePilot 测试通知 🔔', body);
     } catch (e) {
       appStore.logError('testNotification', e);
     }
@@ -125,7 +201,6 @@ export const useNotificationsStore = defineStore('notifications', () => {
     notifTimer = setInterval(() => {
       checkAndNotify();
     }, 60000);
-    // 启动时立即检查一次
     checkAndNotify();
   }
 
@@ -138,6 +213,8 @@ export const useNotificationsStore = defineStore('notifications', () => {
 
   return {
     hasTodayCompletedTasks,
+    getGoldenHour,
+    getSmartReminderHour,
     sendNotification,
     checkAndNotify,
     requestPermission,

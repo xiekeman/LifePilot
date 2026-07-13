@@ -440,7 +440,7 @@ function save() {
   gap: var(--space-sm);
   font-size: var(--text-sm);
   font-weight: 600;
-  color: var(--color-primary-700);
+  color: var(--color-primary);
   margin-bottom: var(--space-sm);
 }
 

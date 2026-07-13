@@ -572,6 +572,7 @@ export function buildPlanFromTemplate(goal, duration, intensity, ctx = {}) {
           title: t.title,
           hint: t.hint || '',
           dayLabel: `第${dayNum}天`,
+          dayOffset: dayNum, // 绑定到实际日历天（第N天）
           status: isFirstTask ? 'active' : 'locked',
           completedAt: null
         });
@@ -612,6 +613,7 @@ export function buildPlanFromTemplate(goal, duration, intensity, ctx = {}) {
       goalText: ctx.goalText || '',
       duration,
       intensity,
+      startDate, // 关键：日期系统依赖此字段计算 todayOffset
       createdAt: Date.now(),
       lastAdvancedDate: startDate
     }

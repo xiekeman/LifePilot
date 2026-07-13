@@ -56,6 +56,23 @@
   --state-warning: #C49A2A;
   --state-error: #B5433A;
 
+  /* === 语义化状态色变量（浅色模式） === */
+  --color-danger: #B5433A;
+  --color-danger-bg: rgba(181, 67, 58, 0.1);
+  --color-danger-border: rgba(181, 67, 58, 0.25);
+
+  --color-success: #5A8F5C;
+  --color-success-bg: rgba(90, 143, 92, 0.12);
+  --color-success-border: rgba(90, 143, 92, 0.3);
+
+  --color-warning: #C49A2A;
+  --color-warning-bg: rgba(196, 154, 42, 0.12);
+  --color-warning-border: rgba(196, 154, 42, 0.3);
+
+  --color-info: #5A7FB5;
+  --color-info-bg: rgba(90, 127, 181, 0.12);
+  --color-info-border: rgba(90, 127, 181, 0.3);
+
   /* === Spacing === */
   --space-xs: 4px;
   --space-sm: 8px;
@@ -105,44 +122,121 @@
   --ease-precise: cubic-bezier(.3, 0, 0, 1);
 }
 
-/* === Dark Mode Overrides === */
+/* === Dark Mode Overrides ===
+   参考 iOS Dark Mode / 微信深色模式设计规范：
+   - 背景不用纯黑，用深灰（#1C1C1E 系）避免压抑感
+   - 卡片与背景色值差至少 15-20，保证层次清晰
+   - 文字对比度 ≥ 4.5 (WCAG AA)
+*/
 [data-theme="dark"],
 .dark,
 html.dark {
-  --color-primary-50: rgba(196, 101, 42, 0.15);
-  --color-primary-100: rgba(196, 101, 42, 0.22);
-  --color-primary-200: rgba(196, 101, 42, 0.35);
-  --color-primary-300: rgba(196, 101, 42, 0.45);
-  --color-primary-400: rgba(196, 101, 42, 0.55);
-  --color-primary-subtle: rgba(196, 101, 42, 0.15);
+  /* 主色系列：深色模式下整体提亮一档（参考 iOS 深色模式 accent 提亮策略）
+     primary 从 #C4652A 提亮为 #EC8A4A，保证文字对比度 ≥ 4.5 */
+  --color-primary-50: rgba(236, 138, 74, 0.2);
+  --color-primary-100: rgba(236, 138, 74, 0.32);
+  --color-primary-200: rgba(243, 176, 122, 0.45);
+  --color-primary-300: #F3B07A;
+  --color-primary-400: #EC8A4A;
+  --color-primary-500: #EC8A4A;
+  --color-primary: #EC8A4A;
+  --color-primary-600: #F3B07A;
+  --color-primary-700: #F9D2AA;
+  --color-primary-800: rgba(249, 210, 170, 0.7);
+  --color-primary-900: rgba(249, 210, 170, 0.5);
+  --color-primary-subtle: rgba(236, 138, 74, 0.2);
 
-  --color-bg: #1A1816;
-  --color-bg-secondary: #252220;
-  --color-bg-tertiary: #2D2A27;
-  --color-bg-blur: rgba(26, 24, 22, 0.95);
-  --color-bg-overlay: rgba(0, 0, 0, 0.7);
+  /* 背景：深灰而非纯黑，增大层次差异
+     bg(页面) → bg-secondary(卡片) 差约 20，卡片明显浮起 */
+  --color-bg: #1C1A18;
+  --color-bg-secondary: #2C2926;
+  --color-bg-tertiary: #38332E;
+  --color-bg-blur: rgba(28, 26, 24, 0.92);
+  --color-bg-overlay: rgba(0, 0, 0, 0.65);
 
-  --color-text-primary: #F3F0EB;
-  --color-text-secondary: #B3A899;
-  --color-text-tertiary: #7D7168;
-  --color-text-inverse: #FFFFFF;
+  /* 文字：提亮次要文字，保证对比度 ≥ 4.5 */
+  --color-text-primary: #F5F2ED;
+  --color-text-secondary: #D4C8BC;
+  --color-text-tertiary: #A89E92;
+  --color-text-inverse: #1C1A18;
 
-  --color-border-subtle: #2D2A27;
-  --color-border: #3D3A37;
+  /* 边框：提亮以保证可见性，与卡片背景有区分 */
+  --color-border-subtle: #38332E;
+  --color-border: #4A443E;
 
-  --color-neutral-50: #1A1816;
-  --color-neutral-100: #252220;
-  --color-neutral-200: #2D2A27;
-  --color-neutral-300: #3D3A37;
-  --color-neutral-400: #4A443E;
-  --color-neutral-500: #635A52;
-  --color-neutral-600: #7D7168;
-  --color-neutral-700: #9A8D7D;
-  --color-neutral-800: #B3A899;
-  --color-neutral-900: #F3F0EB;
+  /* 中性色 */
+  --color-neutral-50: #1C1A18;
+  --color-neutral-100: #2C2926;
+  --color-neutral-200: #38332E;
+  --color-neutral-300: #4A443E;
+  --color-neutral-400: #5C554E;
+  --color-neutral-500: #6E665E;
+  --color-neutral-600: #8A7F73;
+  --color-neutral-700: #A89E92;
+  --color-neutral-800: #D4C8BC;
+  --color-neutral-900: #F5F2ED;
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.15);
-  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.18);
-  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.2);
-  --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.3);
+  /* 状态色：提亮以适应深色背景 */
+  --state-success: #7BC97F;
+  --state-info: #7BA8E0;
+  --state-warning: #E8B84A;
+  --state-error: #F0706A;
+
+  /* 语义化状态色变量 */
+  --color-danger: #F0706A;
+  --color-danger-bg: rgba(240, 112, 106, 0.2);
+  --color-danger-border: rgba(240, 112, 106, 0.4);
+
+  --color-success: #7BC97F;
+  --color-success-bg: rgba(123, 201, 127, 0.2);
+  --color-success-border: rgba(123, 201, 127, 0.4);
+
+  --color-warning: #E8B84A;
+  --color-warning-bg: rgba(232, 184, 74, 0.2);
+  --color-warning-border: rgba(232, 184, 74, 0.4);
+
+  --color-info: #7BA8E0;
+  --color-info-bg: rgba(123, 168, 224, 0.2);
+  --color-info-border: rgba(123, 168, 224, 0.4);
+
+  /* 阴影：深色模式用更深的阴影 */
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.6);
+}
+
+/* === Font Size Overrides === */
+[data-font-size="small"] {
+  --text-xs: 0.6188rem;
+  --text-xs-leading: 0.9rem;
+  --text-sm: 0.7313rem;
+  --text-sm-leading: 1.125rem;
+  --text-base: 0.8438rem;
+  --text-base-leading: 1.35rem;
+  --text-lg: 1.0125rem;
+  --text-lg-leading: 1.4625rem;
+  --text-xl: 1.2375rem;
+  --text-xl-leading: 1.6875rem;
+  --text-2xl: 1.575rem;
+  --text-2xl-leading: 2.025rem;
+  --text-3xl: 2.025rem;
+  --text-3xl-leading: 2.475rem;
+}
+
+[data-font-size="large"] {
+  --text-xs: 0.77rem;
+  --text-xs-leading: 1.12rem;
+  --text-sm: 0.91rem;
+  --text-sm-leading: 1.4rem;
+  --text-base: 1.05rem;
+  --text-base-leading: 1.68rem;
+  --text-lg: 1.26rem;
+  --text-lg-leading: 1.82rem;
+  --text-xl: 1.54rem;
+  --text-xl-leading: 2.1rem;
+  --text-2xl: 1.96rem;
+  --text-2xl-leading: 2.52rem;
+  --text-3xl: 2.52rem;
+  --text-3xl-leading: 3.08rem;
 }

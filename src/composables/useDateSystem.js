@@ -15,7 +15,45 @@ export function useDateSystem() {
 
     for (const plan of plans) {
       if (plan.archived) continue;
-      if (!plan.meta || !plan.meta.startDate) continue;
+
+      // 数据修复：补全缺失的 meta.startDate
+      if (!plan.meta) plan.meta = {};
+      if (!plan.meta.startDate) {
+        // 兜底：用 plan.startDate 或今天
+        plan.meta.startDate = plan.startDate || today;
+        changed = true;
+      }
+
+      // 数据修复：补全缺失的 dayOffset（按出现顺序编号）
+      let needsDayOffsetRepair = false;
+      let globalIdx = 0;
+      for (const phase of plan.phases || []) {
+        for (const ms of phase.milestones || []) {
+          for (const t of ms.subTasks || []) {
+            if (typeof t.dayOffset !== 'number' || t.dayOffset < 1) {
+              needsDayOffsetRepair = true;
+              break;
+            }
+            globalIdx++;
+          }
+          if (needsDayOffsetRepair) break;
+        }
+        if (needsDayOffsetRepair) break;
+      }
+      if (needsDayOffsetRepair) {
+        let autoIdx = 0;
+        for (const phase of plan.phases || []) {
+          for (const ms of phase.milestones || []) {
+            for (const t of ms.subTasks || []) {
+              autoIdx++;
+              if (typeof t.dayOffset !== 'number' || t.dayOffset < 1) {
+                t.dayOffset = autoIdx;
+              }
+            }
+          }
+        }
+        changed = true;
+      }
 
       const daysSinceStart = daysBetween(plan.meta.startDate, today);
       if (daysSinceStart < 0) continue; // 未来才开始

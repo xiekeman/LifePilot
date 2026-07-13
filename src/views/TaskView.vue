@@ -110,6 +110,40 @@
             </div>
           </div>
 
+          <!-- 今日进度条（实时跳动） -->
+          <div v-if="todayTasks.length" class="today-progress-bar-wrap">
+            <div class="today-progress-bar">
+              <div class="today-progress-fill" :style="{ width: todayProgress + '%' }"></div>
+            </div>
+            <span class="today-progress-text">{{ todayDoneCount }}/{{ todayTasks.length }}</span>
+          </div>
+
+          <!-- AI 难度调整建议卡片 -->
+          <transition name="diff-fade">
+            <div v-if="difficultySuggestion" class="difficulty-card" :data-action="difficultySuggestion.action">
+              <div class="difficulty-icon-wrap">
+                <i :data-lucide="difficultyIcon"></i>
+              </div>
+              <div class="difficulty-body">
+                <p class="difficulty-title">{{ difficultyTitle }}</p>
+                <p class="difficulty-reason">{{ difficultySuggestion.reason }}</p>
+                <p v-if="difficultySuggestion.suggestion" class="difficulty-suggestion">
+                  <i data-lucide="lightbulb" class="diff-tip-icon"></i>
+                  <span>{{ difficultySuggestion.suggestion }}</span>
+                </p>
+              </div>
+              <button class="difficulty-close" @click="dismissDifficulty" aria-label="关闭">
+                <i data-lucide="x"></i>
+              </button>
+            </div>
+          </transition>
+
+          <!-- 难度检测中提示 -->
+          <div v-if="checkingDifficulty" class="difficulty-loading">
+            <div class="diff-spinner"></div>
+            <span>正在分析最近完成情况...</span>
+          </div>
+
           <!-- 今日子任务列表 -->
           <div class="steps-card">
             <div class="steps-card-header">
@@ -120,6 +154,7 @@
               v-for="(step, idx) in todayTasks"
               :key="step.id || idx"
               class="step-card"
+              :class="{ 'step-card--ticking': tickingStepId === step.id }"
               :data-state="step.status"
               :style="{ '--stagger-idx': idx }"
               @click="onStepClick(step)"
@@ -137,10 +172,20 @@
                 <p v-if="step.hint" class="step-hint">{{ step.hint }}</p>
                 <span v-if="step.status === 'done'" class="badge-done">已完成</span>
               </div>
+              <!-- 专注按钮（仅 active 状态显示） -->
+              <button
+                v-if="step.status === 'active'"
+                class="step-focus-btn"
+                @click.stop="startFocus(step)"
+                aria-label="开始专注"
+              >
+                <i data-lucide="timer"></i>
+                <span>专注</span>
+              </button>
             </div>
           </div>
 
-          <!-- 全部完成：反思输入（可选，可跳过） -->
+          <!-- 全部完成：结构化反思（可选，可跳过） -->
           <section v-if="allTodayDone && !reflectionSubmitted" class="reflection-section">
             <div class="reflection-glow"></div>
             <div class="reflection-header">
@@ -152,17 +197,74 @@
                 <p class="reflection-sub">记录今天的感受，让成长有迹可循</p>
               </div>
             </div>
-            <textarea
-              v-model="reflectionText"
-              class="reflection-input"
-              placeholder="今天的收获、挑战或感悟...（可选）"
-              rows="3"
-            ></textarea>
+
+            <!-- 完成度滑块 -->
+            <div class="reflection-field">
+              <label class="reflection-field-label">
+                完成感受
+                <span class="reflection-field-value">{{ completionLabel }}</span>
+              </label>
+              <div class="reflection-slider-wrap">
+                <input
+                  v-model.number="reflectionCompletion"
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="10"
+                  class="reflection-slider"
+                />
+                <div class="reflection-slider-track">
+                  <div class="reflection-slider-fill" :style="{ width: reflectionCompletion + '%' }"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 情绪选择 -->
+            <div class="reflection-field">
+              <label class="reflection-field-label">今日情绪</label>
+              <div class="mood-picker">
+                <button
+                  v-for="m in moodOptions"
+                  :key="m.value"
+                  class="mood-opt"
+                  :data-active="reflectionMood === m.value"
+                  @click="reflectionMood = m.value"
+                >
+                  <span class="mood-emoji">{{ m.emoji }}</span>
+                  <span class="mood-label">{{ m.label }}</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 一句话收获 -->
+            <div class="reflection-field">
+              <label class="reflection-field-label">
+                一句话收获
+                <span class="reflection-optional">（可选）</span>
+                <button
+                  v-if="reflectionVoice.isSupported.value"
+                  class="reflection-voice-btn"
+                  :data-listening="reflectionVoice.isListening.value"
+                  @click="toggleReflectionVoice"
+                  :aria-label="reflectionVoice.isListening.value ? '停止语音输入' : '语音输入'"
+                >
+                  <i :data-lucide="reflectionVoice.isListening.value ? 'mic-off' : 'mic'"></i>
+                </button>
+              </label>
+              <textarea
+                v-model="reflectionText"
+                class="reflection-input"
+                :placeholder="reflectionVoice.isListening.value ? (reflectionVoiceInterim || '正在聆听...') : '今天的收获、挑战或感悟...'"
+                rows="2"
+                maxlength="100"
+              ></textarea>
+            </div>
+
             <div class="reflection-actions">
               <button class="skip-reflection-btn" @click="skipReflection">
                 <span>跳过</span>
               </button>
-              <button class="submit-reflection-btn" :disabled="!reflectionText.trim()" @click="submitReflection">
+              <button class="submit-reflection-btn" @click="submitReflection">
                 <i data-lucide="send"></i>
                 <span>提交反思</span>
               </button>
@@ -211,6 +313,22 @@
       </template>
     </main>
 
+    <!-- 专注模式 -->
+    <FocusModeOverlay
+      :visible="focusModeVisible"
+      :task-title="focusTask?.title || ''"
+      :default-duration="5"
+      @close="focusModeVisible = false"
+      @complete="onFocusComplete"
+    />
+
+    <!-- 首次任务引导 -->
+    <TaskGuideOverlay
+      :visible="guideVisible"
+      @finish="onGuideFinish"
+      @skip="onGuideSkip"
+    />
+
     <!-- 打卡完成动效 -->
     <CelebrationOverlay
       :visible="showStepCelebration"
@@ -255,17 +373,22 @@
 <script setup>
 import { computed, ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useAppStore } from '../stores/app'
+import { useAIStore } from '../stores/ai'
 import { useDateSystem } from '../composables/useDateSystem'
 import { useHaptics } from '../composables/useHaptics'
 import { usePullToRefresh } from '../composables/usePullToRefresh'
+import { useVoiceInput } from '../composables/useVoiceInput'
 import { todayStr, daysBetween } from '../utils/date'
 import { getUpcomingAchievements, RARITY, achievements as allAchievements } from '../data/achievements'
 import CelebrationOverlay from '../components/CelebrationOverlay.vue'
+import FocusModeOverlay from '../components/FocusModeOverlay.vue'
+import TaskGuideOverlay from '../components/TaskGuideOverlay.vue'
 import CountUp from '../components/CountUp.vue'
 import SkeletonLoader from '../components/SkeletonLoader.vue'
 import PullToRefreshIndicator from '../components/PullToRefreshIndicator.vue'
 
 const appStore = useAppStore()
+const aiStore = useAIStore()
 const dateSystem = useDateSystem()
 const haptics = useHaptics()
 
@@ -283,6 +406,205 @@ const showStepCelebration = ref(false)
 const stepCelebrateCombo = ref('')
 const stepCelebrateSub = ref('')
 const stepCelebrateHint = ref('')
+
+// 即时微反馈：完成时 tick 动画
+const tickingStepId = ref(null)
+
+// 专注模式
+const focusModeVisible = ref(false)
+const focusTask = ref(null)
+
+// 首次任务引导（localStorage 一次性标记）
+const GUIDE_KEY = 'lifepilot-task-guide-shown'
+const guideVisible = ref(false)
+
+function maybeShowGuide() {
+  if (typeof localStorage === 'undefined') return
+  if (localStorage.getItem(GUIDE_KEY)) return
+  // 只有有今日任务时才展示
+  if (!todayTasks.value.length) return
+  guideVisible.value = true
+}
+
+function onGuideFinish() {
+  guideVisible.value = false
+  try { localStorage.setItem(GUIDE_KEY, '1') } catch (e) {}
+  haptics.success()
+}
+
+function onGuideSkip() {
+  guideVisible.value = false
+  try { localStorage.setItem(GUIDE_KEY, '1') } catch (e) {}
+}
+
+// 难度调整建议
+const difficultySuggestion = ref(null)
+const checkingDifficulty = ref(false)
+const difficultyDismissedKey = ref('') // 记录已关闭的检测 key，避免重复弹出
+
+const difficultyIcon = computed(() => {
+  const a = difficultySuggestion.value?.action
+  if (a === 'increase') return 'trending-up'
+  if (a === 'decrease') return 'trending-down'
+  return 'bar-chart-3'
+})
+
+const difficultyTitle = computed(() => {
+  const a = difficultySuggestion.value?.action
+  if (a === 'increase') return '建议适当加难度'
+  if (a === 'decrease') return '建议降低难度'
+  return '保持当前节奏'
+})
+
+/**
+ * 收集最近 N 天的完成情况统计
+ * 返回 [{ dayOffset, doneCount, totalCount }, ...]
+ */
+function collectRecentStats(days = 3) {
+  const plan = activePlan.value
+  if (!plan || !plan.phases) return []
+  const todayOffset = todayDayOffset.value
+  const stats = []
+  for (let d = days; d >= 1; d--) {
+    const offset = todayOffset - d
+    if (offset < 1) continue
+    let doneCount = 0
+    let totalCount = 0
+    for (const phase of plan.phases) {
+      if (!phase.milestones) continue
+      for (const ms of phase.milestones) {
+        if (!ms.subTasks) continue
+        for (const t of ms.subTasks) {
+          if (t.dayOffset === offset) {
+            totalCount++
+            if (t.status === 'done') doneCount++
+          }
+        }
+      }
+    }
+    if (totalCount > 0) {
+      stats.push({ dayOffset: offset, doneCount, totalCount })
+    }
+  }
+  return stats
+}
+
+/**
+ * 快速本地判断（不依赖 AI）：用于决定是否需要调用 AI
+ * 返回 'increase' | 'decrease' | 'keep'
+ */
+function quickJudge(stats) {
+  if (stats.length < 2) return 'keep'
+  // 连续全部完成
+  const allDone = stats.every(s => s.doneCount === s.totalCount)
+  if (allDone) return 'increase'
+  // 连续低于 50%
+  const allLow = stats.every(s => s.totalCount > 0 && s.doneCount / s.totalCount < 0.5)
+  if (allLow) return 'decrease'
+  return 'keep'
+}
+
+async function checkDifficultyAdjustment() {
+  if (checkingDifficulty.value) return
+  const plan = activePlan.value
+  if (!plan) return
+  const stats = collectRecentStats(3)
+  if (stats.length < 2) return
+
+  const quick = quickJudge(stats)
+  if (quick === 'keep') return // 没有显著趋势，不弹卡片
+
+  // 检测 key：日期+方向，避免同一天重复弹
+  const key = `${todayStr()}-${plan.id}-${quick}`
+  if (difficultyDismissedKey.value === key) return
+
+  checkingDifficulty.value = true
+  try {
+    // 尝试调用 AI 获取更精细的建议
+    const aiResult = await aiStore.aiSuggestDifficultyAdjustment(plan, stats)
+    if (aiResult && aiResult.action) {
+      difficultySuggestion.value = aiResult
+    } else {
+      // AI 失败，使用本地兜底
+      difficultySuggestion.value = buildLocalSuggestion(quick, stats)
+    }
+  } catch (e) {
+    difficultySuggestion.value = buildLocalSuggestion(quick, stats)
+  } finally {
+    checkingDifficulty.value = false
+  }
+}
+
+function buildLocalSuggestion(action, stats) {
+  const allDone = stats.every(s => s.doneCount === s.totalCount)
+  if (action === 'increase') {
+    return {
+      action: 'increase',
+      reason: `最近 ${stats.length} 天全部完成，表现很稳！`,
+      suggestion: '可以尝试增加任务时长或难度，挑战自己。'
+    }
+  }
+  if (action === 'decrease') {
+    return {
+      action: 'decrease',
+      reason: `最近 ${stats.length} 天完成率偏低，可能有点吃力。`,
+      suggestion: '建议简化任务或缩短时长，先建立节奏。'
+    }
+  }
+  return {
+    action: 'keep',
+    reason: '保持当前节奏，继续加油。',
+    suggestion: ''
+  }
+}
+
+function dismissDifficulty() {
+  const plan = activePlan.value
+  if (plan && difficultySuggestion.value) {
+    difficultyDismissedKey.value = `${todayStr()}-${plan.id}-${difficultySuggestion.value.action}`
+  }
+  difficultySuggestion.value = null
+  haptics.light()
+}
+
+// 结构化反思
+const moodOptions = [
+  { value: 'great', emoji: '😊', label: '很棒' },
+  { value: 'good', emoji: '🙂', label: '不错' },
+  { value: 'ok', emoji: '😐', label: '一般' },
+  { value: 'tired', emoji: '😮‍💨', label: '疲惫' },
+  { value: 'bad', emoji: '😞', label: '不好' }
+]
+const reflectionMood = ref('good')
+const reflectionCompletion = ref(80)
+
+// 反思语音输入
+const reflectionVoiceInterim = ref('')
+const reflectionVoice = useVoiceInput({
+  onResult: (text) => {
+    reflectionText.value = (reflectionText.value ? reflectionText.value + ' ' : '') + text
+    reflectionVoiceInterim.value = ''
+  },
+  onInterim: (text) => {
+    reflectionVoiceInterim.value = text
+  }
+})
+function toggleReflectionVoice() {
+  if (!reflectionVoice.isSupported.value) {
+    appStore.toast('当前浏览器不支持语音输入', 'error')
+    return
+  }
+  reflectionVoice.toggle()
+}
+
+const completionLabel = computed(() => {
+  const v = reflectionCompletion.value
+  if (v >= 90) return '非常充实'
+  if (v >= 70) return '比较充实'
+  if (v >= 50) return '一般'
+  if (v >= 30) return '有点吃力'
+  return '很吃力'
+})
 
 // 骨架屏
 const loading = ref(true)
@@ -455,6 +777,12 @@ function completeStep(step) {
   step.status = 'done'
   step.completedAt = Date.now()
 
+  // 即时微反馈：tick 动画
+  tickingStepId.value = step.id
+  setTimeout(() => {
+    if (tickingStepId.value === step.id) tickingStepId.value = null
+  }, 600)
+
   // 更新 streak
   const prevStreak = appStore.state.user?.streak || 0
   dateSystem.updateStreakOnComplete()
@@ -485,6 +813,22 @@ function completeStep(step) {
   }, 1200)
 }
 
+// ===== 专注模式 =====
+function startFocus(step) {
+  haptics.select()
+  focusTask.value = step
+  focusModeVisible.value = true
+}
+
+function onFocusComplete() {
+  const step = focusTask.value
+  focusModeVisible.value = false
+  focusTask.value = null
+  if (step && step.status === 'active') {
+    completeStep(step)
+  }
+}
+
 function triggerStepCelebration(streak, prevStreak) {
   if (streak > prevStreak) {
     stepCelebrateCombo.value = `第 ${streak} 天！`
@@ -506,14 +850,14 @@ function dismissStepCelebration() {
 
 function submitReflection() {
   if (!allTodayDone.value) return
-  const text = reflectionText.value.trim()
-  if (!text) return
 
   haptics.success()
 
-  // 保存反思
+  // 保存结构化反思
   appStore.state.reflections.push({
-    text,
+    text: reflectionText.value.trim(),
+    mood: reflectionMood.value,
+    completion: reflectionCompletion.value,
     planId: appStore.state.activePlanId,
     planName: activePlan.value?.name,
     dayOffset: todayDayOffset.value,
@@ -599,6 +943,14 @@ onMounted(() => {
       if (taskBodyRef.value) {
         setContainer(taskBodyRef.value)
       }
+      // 延迟触发难度检测，避免阻塞首屏
+      setTimeout(() => {
+        checkDifficultyAdjustment()
+      }, 800)
+      // 首次引导（延迟更久，确保渲染完成）
+      setTimeout(() => {
+        maybeShowGuide()
+      }, 1200)
     })
   }, 300)
 })
@@ -1010,6 +1362,249 @@ onUnmounted(() => {
   opacity: 0.5;
 }
 
+/* 即时微反馈：tick 动画 */
+.step-card--ticking {
+  animation: step-tick 0.6s var(--ease-soft);
+}
+
+@keyframes step-tick {
+  0% { transform: scale(1); background: var(--color-bg-secondary); }
+  30% { transform: scale(0.97); background: var(--color-primary-subtle); }
+  60% { transform: scale(1.02); }
+  100% { transform: scale(1); background: var(--color-bg-secondary); }
+}
+
+.step-card--ticking .step-checkbox[data-state="done"] {
+  animation: check-pop 0.5s var(--ease-soft);
+}
+
+@keyframes check-pop {
+  0% { transform: scale(0.5); }
+  50% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+
+/* 今日进度条（实时跳动） */
+.today-progress-bar-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: 0 var(--space-lg);
+}
+
+.today-progress-bar {
+  flex: 1;
+  height: 8px;
+  background: var(--color-bg-tertiary);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+
+.today-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--color-primary-300), var(--color-primary));
+  border-radius: var(--radius-full);
+  transition: width 0.5s var(--ease-soft);
+}
+
+.today-progress-text {
+  font-size: var(--text-xs);
+  color: var(--color-text-tertiary);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  min-width: 36px;
+  text-align: right;
+}
+
+/* AI 难度调整建议卡片 */
+.difficulty-card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-md);
+  margin: var(--space-md) var(--space-lg) 0;
+  padding: var(--space-md);
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  position: relative;
+}
+
+.difficulty-card[data-action="increase"] {
+  background: linear-gradient(135deg, var(--color-success-bg), var(--color-bg-secondary));
+  border-color: var(--color-success-border);
+}
+
+.difficulty-card[data-action="decrease"] {
+  background: linear-gradient(135deg, var(--color-warning-bg), var(--color-bg-secondary));
+  border-color: var(--color-warning-border);
+}
+
+.difficulty-card[data-action="keep"] {
+  background: linear-gradient(135deg, var(--color-info-bg), var(--color-bg-secondary));
+  border-color: var(--color-info-border);
+}
+
+.difficulty-icon-wrap {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-secondary);
+}
+
+.difficulty-card[data-action="increase"] .difficulty-icon-wrap {
+  background: var(--color-success-bg);
+  color: var(--color-success);
+}
+
+.difficulty-card[data-action="decrease"] .difficulty-icon-wrap {
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+}
+
+.difficulty-icon-wrap i,
+.difficulty-icon-wrap svg {
+  width: 18px;
+  height: 18px;
+}
+
+.difficulty-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.difficulty-title {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin: 0 0 4px;
+  line-height: 1.3;
+}
+
+.difficulty-reason {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  margin: 0 0 6px;
+  line-height: 1.5;
+}
+
+.difficulty-suggestion {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  margin: 0;
+  line-height: 1.5;
+  padding: 6px 8px;
+  background: var(--color-bg-tertiary);
+  border-radius: var(--radius-sm);
+}
+
+.diff-tip-icon {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  color: var(--color-primary);
+  margin-top: 1px;
+}
+
+.difficulty-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-full);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-tertiary);
+  background: transparent;
+  transition: background 0.2s, color 0.2s;
+}
+
+.difficulty-close:hover {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+}
+
+.difficulty-close i,
+.difficulty-close svg {
+  width: 14px;
+  height: 14px;
+}
+
+.difficulty-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: var(--space-md) var(--space-lg) 0;
+  padding: var(--space-sm) var(--space-md);
+  font-size: var(--text-xs);
+  color: var(--color-text-tertiary);
+}
+
+.diff-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--color-border-subtle);
+  border-top-color: var(--color-primary);
+  border-radius: 50%;
+  animation: diff-spin 0.8s linear infinite;
+}
+
+@keyframes diff-spin {
+  to { transform: rotate(360deg); }
+}
+
+.diff-fade-enter-active {
+  transition: all 0.3s var(--ease-soft);
+}
+.diff-fade-leave-active {
+  transition: all 0.2s ease;
+}
+.diff-fade-enter-from {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+.diff-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+/* 专注按钮 */
+.step-focus-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px var(--space-md);
+  background: var(--color-primary-subtle);
+  color: var(--color-primary);
+  border: 1px solid var(--color-primary-200);
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  flex-shrink: 0;
+  align-self: center;
+  transition: transform 0.2s var(--ease-soft);
+}
+
+.step-focus-btn:active {
+  transform: scale(0.95);
+}
+
+.step-focus-btn i,
+.step-focus-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
 .step-checkbox {
   width: 24px;
   height: 24px;
@@ -1176,6 +1771,150 @@ onUnmounted(() => {
 .reflection-input::placeholder {
   color: var(--color-text-tertiary);
   font-style: italic;
+}
+
+/* 结构化反思字段 */
+.reflection-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  position: relative;
+  z-index: 1;
+}
+
+.reflection-field-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.reflection-field-value {
+  font-size: var(--text-xs);
+  color: var(--color-primary);
+  font-weight: 500;
+}
+
+.reflection-optional {
+  font-size: var(--text-xs);
+  color: var(--color-text-tertiary);
+  font-weight: 400;
+}
+
+.reflection-voice-btn {
+  margin-left: auto;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-tertiary);
+  background: var(--color-bg-tertiary);
+  transition: all 0.2s var(--ease-soft);
+}
+
+.reflection-voice-btn:hover {
+  color: var(--color-text-primary);
+  background: var(--color-border-subtle);
+}
+
+.reflection-voice-btn[data-listening="true"] {
+  background: var(--color-danger);
+  color: #fff;
+  animation: ref-voice-pulse 1.4s ease-in-out infinite;
+}
+
+.reflection-voice-btn i,
+.reflection-voice-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+@keyframes ref-voice-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(240, 112, 106, 0.4); }
+  50% { box-shadow: 0 0 0 6px rgba(240, 112, 106, 0); }
+}
+
+/* 滑块 */
+.reflection-slider-wrap {
+  position: relative;
+  height: 36px;
+  display: flex;
+  align-items: center;
+}
+
+.reflection-slider {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 2;
+  margin: 0;
+}
+
+.reflection-slider-track {
+  width: 100%;
+  height: 8px;
+  background: var(--color-bg-tertiary);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.reflection-slider-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--color-primary-300), var(--color-primary));
+  border-radius: var(--radius-full);
+  transition: width 0.15s var(--ease-soft);
+}
+
+/* 情绪选择 */
+.mood-picker {
+  display: flex;
+  gap: var(--space-xs);
+  flex-wrap: wrap;
+}
+
+.mood-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: var(--space-sm) var(--space-md);
+  background: var(--color-bg);
+  border: 2px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  transition: all 0.2s var(--ease-soft);
+  flex: 1;
+  min-width: 56px;
+}
+
+.mood-opt[data-active] {
+  border-color: var(--color-primary);
+  background: var(--color-primary-subtle);
+  transform: translateY(-2px);
+}
+
+.mood-emoji {
+  font-size: 24px;
+  line-height: 1;
+}
+
+.mood-label {
+  font-size: 10px;
+  color: var(--color-text-secondary);
+  font-weight: 500;
+}
+
+.mood-opt[data-active] .mood-label {
+  color: var(--color-primary);
+  font-weight: 600;
 }
 
 .submit-reflection-btn {

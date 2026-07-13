@@ -57,6 +57,52 @@
         </div>
       </div>
 
+      <!-- 多计划今日任务总览（冲突感知） -->
+      <div v-if="crossPlanToday" class="cross-plan-card" :data-level="crossPlanToday.level">
+        <div class="cp-header">
+          <div class="cp-title-wrap">
+            <i data-lucide="layers" class="cp-icon"></i>
+            <div>
+              <p class="cp-title">今日多计划总览</p>
+              <p class="cp-sub">
+                <span v-if="crossPlanToday.level === 'heavy'" class="cp-warn">任务较繁重</span>
+                <span v-else-if="crossPlanToday.level === 'warning'" class="cp-warn">任务偏多</span>
+                <span v-else>共 {{ crossPlanToday.totalTasks }} 个任务</span>
+                · 剩余 {{ crossPlanToday.remaining }}
+              </p>
+            </div>
+          </div>
+          <div class="cp-total-ring">
+            <svg width="36" height="36" viewBox="0 0 36 36">
+              <circle cx="18" cy="18" r="15" fill="none" stroke="var(--color-border-subtle)" stroke-width="3"/>
+              <circle cx="18" cy="18" r="15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"
+                      :stroke-dasharray="94.25"
+                      :stroke-dashoffset="94.25 * (1 - (crossPlanToday.totalDone / crossPlanToday.totalTasks))"/>
+            </svg>
+            <span class="cp-ring-num">{{ Math.round(crossPlanToday.totalDone / crossPlanToday.totalTasks * 100) }}%</span>
+          </div>
+        </div>
+        <div class="cp-plans">
+          <button
+            v-for="p in crossPlanToday.plans"
+            :key="p.id"
+            class="cp-plan-row"
+            @click="switchPlan(p.id)"
+          >
+            <div class="cp-plan-icon" :style="{ background: p.iconBg || 'var(--color-primary-100)', color: p.iconColor || 'var(--color-primary)' }">
+              <i :data-lucide="p.icon"></i>
+            </div>
+            <div class="cp-plan-info">
+              <p class="cp-plan-name">{{ p.name }}</p>
+              <div class="cp-plan-bar">
+                <div class="cp-plan-fill" :style="{ width: p.progress + '%' }"></div>
+              </div>
+            </div>
+            <span class="cp-plan-count">{{ p.done }}/{{ p.total }}</span>
+          </button>
+        </div>
+      </div>
+
       <!-- 即将解锁的成就 -->
       <div v-if="upcomingAchievement" class="upcoming-card" @click="goToAchievements">
         <div class="upcoming-icon" :style="{ '--r-color': upcomingAchievement.rarityColor }">
@@ -200,6 +246,16 @@
           <div class="qa-text">
             <span class="qa-title">查看全部计划</span>
             <span class="qa-desc">管理你的执行计划</span>
+          </div>
+          <i data-lucide="chevron-right" class="qa-arrow"></i>
+        </button>
+        <button class="quick-action quick-action--report" @click="goToWeeklyReport">
+          <div class="qa-icon-wrap qa-icon-wrap--report">
+            <i data-lucide="file-text"></i>
+          </div>
+          <div class="qa-text">
+            <span class="qa-title">本周周报</span>
+            <span class="qa-desc">AI 总结你的本周表现</span>
           </div>
           <i data-lucide="chevron-right" class="qa-arrow"></i>
         </button>
@@ -387,6 +443,59 @@ const otherPlans = computed(() => {
   return appStore.activePlans.filter(p => p.id !== activeId).slice(0, 3)
 })
 
+// 多计划今日任务冲突感知
+const crossPlanToday = computed(() => {
+  const plans = appStore.activePlans
+  if (plans.length < 2) return null
+  const result = []
+  let totalTasks = 0
+  let totalDone = 0
+  for (const plan of plans) {
+    if (!plan.phases || !plan.meta || !plan.meta.startDate) continue
+    const offset = Math.max(1, daysBetween(plan.meta.startDate, todayStr()) + 1)
+    let planTotal = 0
+    let planDone = 0
+    for (const ph of plan.phases) {
+      if (!ph.milestones) continue
+      for (const ms of ph.milestones) {
+        if (!ms.subTasks) continue
+        for (const t of ms.subTasks) {
+          if (t.dayOffset === offset) {
+            planTotal++
+            if (t.status === 'done') planDone++
+          }
+        }
+      }
+    }
+    if (planTotal > 0) {
+      result.push({
+        id: plan.id,
+        name: plan.name,
+        icon: plan.icon || 'compass',
+        iconBg: plan.iconBg,
+        iconColor: plan.iconColor,
+        total: planTotal,
+        done: planDone,
+        progress: Math.round(planDone / planTotal * 100)
+      })
+      totalTasks += planTotal
+      totalDone += planDone
+    }
+  }
+  if (result.length < 2) return null
+  // 负荷等级：>8 繁重 / >5 偏多 / 其他 正常
+  let level = 'normal'
+  if (totalTasks > 8) level = 'heavy'
+  else if (totalTasks > 5) level = 'warning'
+  return {
+    plans: result,
+    totalTasks,
+    totalDone,
+    remaining: totalTasks - totalDone,
+    level
+  }
+})
+
 // 即将解锁的成就（进度最高的一个）
 const upcomingAchievement = computed(() => {
   const list = getUpcomingAchievements(appStore.state, 1)
@@ -427,6 +536,10 @@ function goToTask() {
 
 function goToPlan() {
   appStore.goTo('plan')
+}
+
+function goToWeeklyReport() {
+  appStore.goTo('weekly-report')
 }
 
 function goToAchievements() {
@@ -587,6 +700,176 @@ onUnmounted(() => {
   color: var(--color-text-tertiary);
   line-height: 1.2;
   margin-top: 2px;
+}
+
+/* === 多计划今日总览卡片 === */
+.cross-plan-card {
+  margin: 0 var(--space-lg) var(--space-md);
+  padding: var(--space-md);
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  border-left: 3px solid var(--color-primary);
+}
+
+.cross-plan-card[data-level="warning"] {
+  border-left-color: var(--color-warning);
+  background: linear-gradient(135deg, var(--color-warning-bg), var(--color-bg-secondary));
+}
+
+.cross-plan-card[data-level="heavy"] {
+  border-left-color: var(--color-danger);
+  background: linear-gradient(135deg, var(--color-danger-bg), var(--color-bg-secondary));
+}
+
+.cp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+.cp-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.cp-icon {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  color: var(--color-primary);
+}
+
+.cross-plan-card[data-level="warning"] .cp-icon { color: var(--color-warning); }
+.cross-plan-card[data-level="heavy"] .cp-icon { color: var(--color-danger); }
+
+.cp-title {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin: 0;
+  line-height: 1.3;
+}
+
+.cp-sub {
+  font-size: var(--text-xs);
+  color: var(--color-text-tertiary);
+  margin: 2px 0 0;
+  line-height: 1.3;
+}
+
+.cp-warn {
+  color: var(--color-warning);
+  font-weight: 600;
+}
+
+.cross-plan-card[data-level="heavy"] .cp-warn {
+  color: var(--color-danger);
+}
+
+.cp-total-ring {
+  position: relative;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  color: var(--color-primary);
+}
+
+.cross-plan-card[data-level="warning"] .cp-total-ring { color: var(--color-warning); }
+.cross-plan-card[data-level="heavy"] .cp-total-ring { color: var(--color-danger); }
+
+.cp-ring-num {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.cp-plans {
+  margin-top: var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cp-plan-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: 8px 10px;
+  background: var(--color-bg-tertiary);
+  border-radius: var(--radius-md);
+  transition: transform 0.15s var(--ease-soft), background 0.2s;
+  width: 100%;
+  text-align: left;
+}
+
+.cp-plan-row:hover {
+  transform: translateX(2px);
+  background: var(--color-bg-secondary);
+}
+
+.cp-plan-icon {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cp-plan-icon i,
+.cp-plan-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.cp-plan-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.cp-plan-name {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin: 0 0 4px;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cp-plan-bar {
+  height: 4px;
+  background: var(--color-border-subtle);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+
+.cp-plan-fill {
+  height: 100%;
+  background: var(--color-primary);
+  border-radius: var(--radius-full);
+  transition: width 0.4s var(--ease-soft);
+}
+
+.cp-plan-count {
+  flex-shrink: 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  min-width: 32px;
+  text-align: right;
 }
 
 /* === 即将解锁卡片 === */
@@ -838,7 +1121,7 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   background: var(--color-primary-100);
-  color: var(--color-primary-700);
+  color: var(--color-primary);
   font-size: var(--text-xs);
   padding: 2px 8px;
   border-radius: var(--radius-full);
@@ -867,7 +1150,7 @@ onUnmounted(() => {
   border-radius: var(--radius-md);
   border-left: 3px solid var(--color-primary-300);
   font-size: var(--text-sm);
-  color: var(--color-primary-700);
+  color: var(--color-primary);
   font-weight: 600;
   cursor: pointer;
   transition: background 0.2s var(--ease-soft);
@@ -1163,6 +1446,17 @@ onUnmounted(() => {
 
 .qa-icon-wrap--secondary {
   background: var(--color-neutral-100);
+  color: var(--color-text-secondary);
+}
+
+.qa-icon-wrap--report {
+  background: var(--color-info-bg);
+  color: var(--color-info);
+}
+
+.quick-action--report {
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border-subtle);
   color: var(--color-text-secondary);
 }
 

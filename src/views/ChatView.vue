@@ -43,6 +43,7 @@
     <div v-if="chatStore.dialog.stage !== 'done'" class="dialog-progress">
       <div class="dialog-progress-stage">
         <span class="dialog-progress-label">{{ stageLabel }}</span>
+        <span class="dialog-turn-count" v-if="chatStore.dialog.stage !== 'drafting'">{{ chatStore.dialog.turnCount }}/7 轮</span>
       </div>
       <div class="dialog-progress-bar">
         <div
@@ -215,8 +216,7 @@
           ref="inputRef"
           v-model="chatStore.chatInput"
           class="chat-input-field"
-          type="text"
-          :placeholder="inputPlaceholder"
+          :placeholder="voice.isListening.value ? (voiceInterimText || '正在聆听...') : inputPlaceholder"
           :disabled="chatStore.aiStreaming || chatStore.generatingPlan"
           @keydown.enter="handleSend"
         />
@@ -229,6 +229,15 @@
           <i data-lucide="x"></i>
         </button>
       </div>
+      <!-- 语音输入按钮 -->
+      <button
+        class="chat-voice-btn"
+        :data-listening="voice.isListening.value"
+        @click="toggleVoice"
+        :aria-label="voice.isListening.value ? '停止语音输入' : '语音输入'"
+      >
+        <i :data-lucide="voice.isListening.value ? 'mic-off' : 'mic'"></i>
+      </button>
       <button
         class="chat-send-btn"
         :disabled="!canSend"
@@ -246,10 +255,30 @@ import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { useAppStore } from '../stores/app'
 import { useChatStore } from '../stores/chat'
 import { useAIStore } from '../stores/ai'
+import { useVoiceInput } from '../composables/useVoiceInput'
 
 const appStore = useAppStore()
 const chatStore = useChatStore()
 const aiStore = useAIStore()
+
+// 语音输入
+const voice = useVoiceInput({
+  onResult: (text) => {
+    chatStore.chatInput = (chatStore.chatInput ? chatStore.chatInput + ' ' : '') + text
+  },
+  onInterim: (text) => {
+    // 中间结果实时显示在输入框（覆盖）
+    voiceInterimText.value = text
+  }
+})
+const voiceInterimText = ref('')
+function toggleVoice() {
+  if (!voice.isSupported.value) {
+    appStore.toast('当前浏览器不支持语音输入', 'error')
+    return
+  }
+  voice.toggle()
+}
 
 const chatBodyRef = ref(null)
 const inputRef = ref(null)
@@ -277,11 +306,9 @@ const stageProgress = computed(() => {
   const d = chatStore.dialog
   if (d.stage === 'done') return 100
   if (d.stage === 'drafting') return 90
-  let p = 10
-  if (d.goal) p += 25
-  if (d.context) p += 25
-  if (d.obstacle) p += 25
-  return p
+  // 基于轮次进度计算：每轮约 13%（7轮≈90%）
+  const turnProgress = Math.min(d.turnCount / 7, 1) * 85
+  return Math.max(10, turnProgress)
 })
 
 const hasPlans = computed(() =>
@@ -601,7 +628,7 @@ onMounted(() => {
 .chat-new-btn {
   color: var(--color-primary);
   font-weight: 500;
-  background: var(--color-primary-50, var(--color-primary-100));
+  background: var(--color-bg-tertiary);
 }
 
 /* === Dialog Progress === */
@@ -619,6 +646,12 @@ onMounted(() => {
 .dialog-progress-label {
   color: var(--color-primary);
   font-weight: 600;
+}
+
+.dialog-turn-count {
+  color: var(--color-text-tertiary);
+  font-size: var(--text-xs);
+  margin-left: auto;
 }
 
 /* === Chat Body === */
@@ -687,7 +720,8 @@ onMounted(() => {
   gap: 4px;
   word-break: break-word;
   white-space: pre-wrap;
-  background: var(--color-primary-50);
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border-subtle);
   box-shadow: none;
   border-bottom-left-radius: 2px;
 }
@@ -762,7 +796,7 @@ onMounted(() => {
 
 .chat-prompt-btn {
   border: 1px solid var(--color-primary-200);
-  color: var(--color-primary-500);
+  color: var(--color-primary);
   background: transparent;
   padding: 8px 12px;
   border-radius: 8px;
@@ -788,7 +822,7 @@ onMounted(() => {
   border: 1px solid var(--color-primary-200);
   border-radius: var(--radius-full);
   background: var(--color-bg-secondary);
-  color: var(--color-primary-600);
+  color: var(--color-primary);
   font-size: var(--text-sm);
   font-weight: 500;
   white-space: nowrap;
@@ -855,8 +889,8 @@ onMounted(() => {
   flex-direction: column;
   gap: var(--space-xs);
   padding: var(--space-sm) var(--space-md);
-  background: rgba(181, 67, 58, 0.08);
-  border: 1px solid rgba(181, 67, 58, 0.2);
+  background: var(--color-danger-bg);
+  border: 1px solid var(--color-danger-border);
   border-radius: var(--radius-md);
 }
 
@@ -1010,6 +1044,43 @@ onMounted(() => {
   cursor: not-allowed;
 }
 
+/* === 语音输入按钮 === */
+.chat-voice-btn {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s var(--ease-soft);
+}
+
+.chat-voice-btn svg,
+.chat-voice-btn i {
+  width: 18px;
+  height: 18px;
+}
+
+.chat-voice-btn:hover {
+  background: var(--color-border-subtle);
+  color: var(--color-text-primary);
+}
+
+.chat-voice-btn[data-listening="true"] {
+  background: var(--color-danger);
+  color: #fff;
+  animation: voice-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes voice-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(240, 112, 106, 0.4); }
+  50% { box-shadow: 0 0 0 8px rgba(240, 112, 106, 0); }
+}
+
 /* === AI Error Card === */
 .chat-error-card {
   display: flex;
@@ -1017,8 +1088,8 @@ onMounted(() => {
   gap: var(--space-sm);
   padding: var(--space-md);
   margin: var(--space-sm) 0;
-  background: rgba(181, 67, 58, 0.08);
-  border: 1px solid rgba(181, 67, 58, 0.2);
+  background: var(--color-danger-bg);
+  border: 1px solid var(--color-danger-border);
   border-radius: var(--radius-md);
 }
 

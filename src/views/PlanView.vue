@@ -83,6 +83,112 @@
           </div>
         </section>
 
+        <!-- 视图切换 -->
+        <div v-if="phases.length > 0" class="view-toggle">
+          <button
+            class="view-toggle-btn"
+            :data-active="viewMode === 'list'"
+            @click="viewMode = 'list'"
+          >
+            <i data-lucide="list"></i>
+            <span>列表</span>
+          </button>
+          <button
+            class="view-toggle-btn"
+            :data-active="viewMode === 'timeline'"
+            @click="viewMode = 'timeline'"
+          >
+            <i data-lucide="git-commit-horizontal"></i>
+            <span>时间轴</span>
+          </button>
+        </div>
+
+        <!-- ===== 时间轴视图（竖直） ===== -->
+        <section v-if="viewMode === 'timeline' && timelineNodes.length" class="timeline-view">
+          <!-- 头部统计 -->
+          <div class="tv-header">
+            <div class="tv-stat">
+              <span class="tv-stat-num">{{ timelineNodes.length }}</span>
+              <span class="tv-stat-label">里程碑</span>
+            </div>
+            <div class="tv-stat">
+              <span class="tv-stat-num">{{ timelineNodes.filter(n => n.status === 'done').length }}</span>
+              <span class="tv-stat-label">已完成</span>
+            </div>
+            <div class="tv-stat">
+              <span class="tv-stat-num">{{ overallProgress }}%</span>
+              <span class="tv-stat-label">总进度</span>
+            </div>
+          </div>
+
+          <!-- 图例 -->
+          <div class="tv-legend">
+            <span class="legend-item">
+              <span class="legend-dot" data-status="done"></span>
+              <span>已完成</span>
+            </span>
+            <span class="legend-item">
+              <span class="legend-dot" data-status="active"></span>
+              <span>进行中</span>
+            </span>
+            <span class="legend-item">
+              <span class="legend-dot" data-status="locked"></span>
+              <span>待解锁</span>
+            </span>
+          </div>
+
+          <!-- 竖直时间轴 -->
+          <div class="tv-track-wrap">
+            <!-- 左侧竖线 -->
+            <div class="tv-line">
+              <div class="tv-line-fill" :style="{ height: todayPercent + '%' }"></div>
+            </div>
+
+            <!-- 今日标记 -->
+            <div class="tv-today-marker" :style="{ top: todayPercent + '%' }">
+              <span class="tv-today-label">今天</span>
+            </div>
+
+            <!-- 节点列表 -->
+            <div class="tv-nodes">
+              <div
+                v-for="(node, idx) in timelineNodes"
+                :key="node.id"
+                class="tv-node"
+                :data-status="node.status"
+                :data-today="node.isToday"
+                @click="onTimelineNodeClick(node)"
+              >
+                <div class="tv-node-dot">
+                  <i v-if="node.status === 'done'" data-lucide="check"></i>
+                  <span v-else-if="node.status === 'active'" class="tv-pulse"></span>
+                  <i v-else data-lucide="lock"></i>
+                </div>
+                <div class="tv-card">
+                  <div class="tv-card-header">
+                    <span class="tv-week">{{ node.weekLabel || `里程碑 ${idx + 1}` }}</span>
+                    <span class="tv-status-tag" :data-status="node.status">
+                      {{ node.status === 'done' ? '已完成' : node.status === 'active' ? '进行中' : '待解锁' }}
+                    </span>
+                  </div>
+                  <p class="tv-title">{{ node.title }}</p>
+                  <div class="tv-progress-row">
+                    <span class="tv-progress-num">{{ node.doneTasks }}/{{ node.totalTasks }} 任务</span>
+                    <div class="tv-progress-bar">
+                      <div class="tv-progress-fill" :style="{ width: node.progress + '%' }"></div>
+                    </div>
+                    <span class="tv-progress-percent">{{ node.progress }}%</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </section>
+
+        <!-- ===== 列表视图（原有） ===== -->
+        <template v-else>
+
         <!-- Phase Tabs -->
         <nav v-if="phases.length > 0" class="phase-tabs">
           <button
@@ -205,6 +311,7 @@
             </button>
           </div>
         </section>
+        </template>
       </template>
       </template>
     </main>
@@ -350,6 +457,69 @@ const { refreshing, pullDistance, canRefresh, setContainer, cleanup } = usePullT
 })
 
 const activePhaseIdx = ref(0)
+const viewMode = ref('list') // 'list' | 'timeline'
+
+// 时间轴数据：扁平化所有里程碑，标注状态与位置
+const timelineNodes = computed(() => {
+  const plan = activePlan.value
+  if (!plan || !plan.phases) return []
+  const nodes = []
+  const todayOffset = todayDayOffset.value
+  plan.phases.forEach((phase, pi) => {
+    (phase.milestones || []).forEach((ms, mi) => {
+      const tasks = ms.subTasks || []
+      const totalTasks = tasks.length
+      const doneTasks = tasks.filter(t => t.status === 'done').length
+      // 里程碑覆盖的天数范围
+      const offsets = tasks.map(t => t.dayOffset || 0).filter(o => o > 0)
+      const minOff = offsets.length ? Math.min(...offsets) : 0
+      const maxOff = offsets.length ? Math.max(...offsets) : 0
+      const isToday = todayOffset >= minOff && todayOffset <= maxOff
+      const isPast = maxOff < todayOffset && totalTasks > 0
+      nodes.push({
+        id: `${pi}-${mi}`,
+        phaseIdx: pi,
+        msIdx: mi,
+        title: ms.title || `里程碑 ${mi + 1}`,
+        weekLabel: ms.weekLabel || '',
+        status: ms.status || (isPast ? 'done' : (isToday ? 'active' : 'locked')),
+        totalTasks,
+        doneTasks,
+        progress: totalTasks > 0 ? Math.round(doneTasks / totalTasks * 100) : 0,
+        isToday,
+        isPast,
+        minOff,
+        maxOff
+      })
+    })
+  })
+  return nodes
+})
+
+// 计划总天数（用于时间轴宽度）
+const planTotalDays = computed(() => {
+  const plan = activePlan.value
+  if (!plan || !plan.meta) return 30
+  const total = plan.totalWeeks ? plan.totalWeeks * 7 : 30
+  return Math.max(7, total)
+})
+
+// 今天在时间轴上的位置百分比
+const todayPercent = computed(() => {
+  const offset = todayDayOffset.value
+  const total = planTotalDays.value
+  return Math.min(100, Math.round(offset / total * 100))
+})
+
+// 总体进度（所有任务完成率）
+const overallProgress = computed(() => {
+  const nodes = timelineNodes.value
+  if (!nodes.length) return 0
+  const totalTasks = nodes.reduce((s, n) => s + n.totalTasks, 0)
+  const doneTasks = nodes.reduce((s, n) => s + n.doneTasks, 0)
+  if (totalTasks === 0) return 0
+  return Math.round(doneTasks / totalTasks * 100)
+})
 
 // ===== 计划操作状态 =====
 const showActionMenu = ref(false)
@@ -408,6 +578,15 @@ watch(
 // 判断某天是否已解锁（dayOffset <= todayDayOffset）
 function isDayUnlocked(dayOffset) {
   return dayOffset <= todayDayOffset.value
+}
+
+// 时间轴节点点击：跳到对应阶段
+function onTimelineNodeClick(node) {
+  if (!node) return
+  activePhaseIdx.value = node.phaseIdx
+  haptics.light()
+  // 切回列表视图查看详情
+  viewMode.value = 'list'
 }
 
 // 判断阶段是否包含今天的任务
@@ -815,6 +994,360 @@ onUnmounted(() => {
   margin-top: 2px;
 }
 
+/* === 视图切换按钮 === */
+.view-toggle {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  margin: 0 var(--space-lg) var(--space-md);
+  background: var(--color-bg-tertiary);
+  border-radius: var(--radius-md);
+}
+
+.view-toggle-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 12px;
+  font-size: var(--text-sm);
+  color: var(--color-text-tertiary);
+  border-radius: var(--radius-sm);
+  transition: all 0.2s var(--ease-soft);
+}
+
+.view-toggle-btn[data-active="true"] {
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  font-weight: 600;
+}
+
+.view-toggle-btn i,
+.view-toggle-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* === 竖直时间轴视图 === */
+.timeline-view {
+  padding: var(--space-lg);
+  margin: 0 var(--space-lg) var(--space-md);
+  background: var(--color-bg-secondary);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border-subtle);
+}
+
+/* 头部统计 */
+.tv-header {
+  display: flex;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-lg);
+  padding-bottom: var(--space-md);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.tv-stat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.tv-stat-num {
+  font-size: var(--text-xl);
+  font-weight: 700;
+  color: var(--color-primary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.tv-stat-label {
+  font-size: var(--text-xs);
+  color: var(--color-text-tertiary);
+}
+
+/* 时间轴主体 */
+.tv-track-wrap {
+  position: relative;
+  padding-left: 32px;
+}
+
+/* 左侧竖线 */
+.tv-line {
+  position: absolute;
+  left: 11px;
+  top: 12px;
+  bottom: 12px;
+  width: 2px;
+  background: var(--color-border);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+
+.tv-line-fill {
+  width: 100%;
+  background: linear-gradient(180deg, var(--color-primary-300), var(--color-primary));
+  border-radius: var(--radius-full);
+  transition: height 0.5s var(--ease-soft);
+}
+
+/* 今日标记（横线穿入） */
+.tv-today-marker {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.tv-today-marker::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  box-shadow: 0 0 0 4px var(--color-primary-subtle);
+  top: -6px;
+}
+
+.tv-today-label {
+  position: absolute;
+  left: 28px;
+  top: -8px;
+  font-size: 10px;
+  color: var(--color-primary);
+  font-weight: 600;
+  background: var(--color-primary-subtle);
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+}
+
+/* 节点列表 */
+.tv-nodes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.tv-node {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-md);
+  cursor: pointer;
+  padding: 4px 0;
+}
+
+/* 节点圆点 */
+.tv-node-dot {
+  position: absolute;
+  left: -32px;
+  top: 8px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--color-bg-secondary);
+  border: 2px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+  transition: all 0.2s var(--ease-soft);
+  flex-shrink: 0;
+}
+
+.tv-node[data-status="done"] .tv-node-dot {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-text-inverse);
+}
+
+.tv-node[data-status="active"] .tv-node-dot {
+  background: var(--color-bg-secondary);
+  border-color: var(--color-primary);
+  border-width: 3px;
+}
+
+.tv-node[data-status="locked"] .tv-node-dot {
+  background: var(--color-bg-tertiary);
+  border-color: var(--color-border);
+  color: var(--color-text-tertiary);
+}
+
+.tv-node-dot i,
+.tv-node-dot svg {
+  width: 12px;
+  height: 12px;
+}
+
+.tv-pulse {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  animation: tv-pulse-anim 1.6s ease-in-out infinite;
+}
+
+@keyframes tv-pulse-anim {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.5); opacity: 0.4; }
+}
+
+/* 节点卡片 */
+.tv-card {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-sm) var(--space-md);
+  background: var(--color-bg-tertiary);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-subtle);
+  transition: all 0.2s var(--ease-soft);
+}
+
+.tv-node:hover .tv-card {
+  border-color: var(--color-primary-200);
+  transform: translateX(2px);
+}
+
+.tv-node[data-today="true"] .tv-card {
+  background: var(--color-primary-subtle);
+  border-color: var(--color-primary-200);
+}
+
+.tv-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-bottom: 4px;
+}
+
+.tv-week {
+  font-size: var(--text-xs);
+  color: var(--color-text-tertiary);
+  font-weight: 500;
+}
+
+.tv-status-tag {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+}
+
+.tv-status-tag[data-status="done"] {
+  background: var(--color-success-bg);
+  color: var(--color-success);
+}
+
+.tv-status-tag[data-status="active"] {
+  background: var(--color-primary-100);
+  color: var(--color-primary);
+}
+
+.tv-status-tag[data-status="locked"] {
+  background: var(--color-bg-secondary);
+  color: var(--color-text-tertiary);
+}
+
+.tv-title {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin: 0 0 var(--space-sm);
+  line-height: 1.4;
+}
+
+.tv-progress-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.tv-progress-num {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  font-weight: 500;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.tv-progress-bar {
+  flex: 1;
+  height: 4px;
+  background: var(--color-border-subtle);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+
+.tv-progress-fill {
+  height: 100%;
+  background: var(--color-primary);
+  border-radius: var(--radius-full);
+  transition: width 0.3s var(--ease-soft);
+}
+
+.tv-progress-percent {
+  font-size: var(--text-xs);
+  color: var(--color-text-tertiary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  min-width: 32px;
+  text-align: right;
+}
+
+/* 图例 */
+.tv-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+  padding: 0 0 var(--space-md);
+  margin-bottom: var(--space-md);
+  justify-content: center;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+}
+
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--color-border);
+  background: var(--color-bg-secondary);
+}
+
+.legend-dot[data-status="done"] {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.legend-dot[data-status="active"] {
+  background: var(--color-bg-secondary);
+  border-color: var(--color-primary);
+  border-width: 3px;
+}
+
+.legend-dot[data-status="locked"] {
+  background: var(--color-bg-tertiary);
+  border-color: var(--color-border);
+}
+
 /* === Phase Tabs 覆盖（去掉容器 gap/padding，调整按钮样式） === */
 .phase-tabs {
   gap: 0;
@@ -922,8 +1455,8 @@ onUnmounted(() => {
 }
 
 .ms-status-badge[data-state="done"] {
-  background: rgba(90, 143, 92, 0.12);
-  color: var(--state-success);
+  background: var(--color-success-bg);
+  color: var(--color-success);
 }
 
 .ms-status-badge[data-state="active"] {
@@ -1216,12 +1749,12 @@ onUnmounted(() => {
 }
 
 .action-danger {
-  color: var(--color-danger, #e53935);
+  color: var(--color-danger);
 }
 
 .action-danger svg,
 .action-danger i {
-  color: var(--color-danger, #e53935);
+  color: var(--color-danger);
 }
 
 .action-cancel {
@@ -1351,7 +1884,7 @@ onUnmounted(() => {
 }
 
 .plan-modal-danger {
-  background: var(--color-danger, #e53935);
+  background: var(--color-danger);
   color: #fff;
   border: none;
 }
@@ -1387,13 +1920,13 @@ onUnmounted(() => {
   justify-content: center;
   background: transparent;
   border: none;
-  color: var(--color-danger, #e53935);
+  color: var(--color-danger);
   cursor: pointer;
   transition: background 0.15s var(--ease-soft);
 }
 
 .task-del-btn:hover {
-  background: rgba(229, 57, 53, 0.1);
+  background: var(--color-danger-bg);
 }
 
 .task-del-btn svg,

@@ -15,7 +15,9 @@ function createDefaultState() {
     plans: [],
     chatMessages: [],
     reflections: [],
-    ui: { dark: false },
+    achievements: [],
+    achievementScore: 0,
+    ui: { dark: false, fontSize: 'standard', theme: 'light', hasExported: false },
     aiConfig: { provider: 'openai', apiKey: '', baseUrl: '', model: '', enabled: false },
     notifications: { enabled: false, permission: 'default', reminderTime: '09:00', streakAlert: true, lastReminderDate: null },
     errorLog: []
@@ -111,9 +113,17 @@ export const useAppStore = defineStore('app', () => {
       Object.keys(defaults).forEach(key => {
         state[key] = JSON.parse(JSON.stringify(defaults[key]));
       });
+      // 清除非默认字段
+      Object.keys(state).forEach(key => {
+        if (!(key in defaults)) {
+          state[key] = undefined;
+        }
+      });
       currentScreen.value = 'home';
       previousScreen.value = null;
       toasts.value = [];
+      achievementQueue.value = [];
+      showAchievementOverlay.value = false;
     } catch (e) {
       logError(state, 'resetApp', e);
     }
@@ -152,6 +162,12 @@ export const useAppStore = defineStore('app', () => {
     state.ui.theme = state.ui.dark ? 'dark' : 'light';
     persist();
     checkAndUnlockAchievements();
+  }
+
+  function setFontSize(size) {
+    if (!['small', 'standard', 'large'].includes(size)) return;
+    state.ui.fontSize = size;
+    persist();
   }
 
   function toast(msg, type = 'default') {
@@ -349,6 +365,7 @@ export const useAppStore = defineStore('app', () => {
     switchPlan,
     addPlan,
     toggleDark,
+    setFontSize,
     toast,
     logError: logErr,
     renamePlan,

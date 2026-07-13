@@ -210,7 +210,7 @@ function loadDemoData() {
   width: 80px;
   height: 80px;
   border-radius: var(--radius-full);
-  background: linear-gradient(135deg, var(--color-primary-400), var(--color-primary-600));
+  background: linear-gradient(135deg, var(--color-primary), var(--color-primary-300));
   color: var(--color-text-inverse);
   display: flex;
   align-items: center;

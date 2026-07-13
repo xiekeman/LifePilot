@@ -1,5 +1,5 @@
 <template>
-  <div class="app-shell" :class="{ 'has-input-bar': appStore.currentScreen === 'chat' }" :data-theme="appStore.state.ui.dark ? 'dark' : 'light'">
+  <div class="app-shell" :class="{ 'has-input-bar': appStore.currentScreen === 'chat' }" :data-theme="appStore.state.ui.dark ? 'dark' : 'light'" :data-font-size="appStore.state.ui.fontSize || 'standard'">
     <!-- 离线提示条 -->
     <div v-if="!isOnline" class="offline-banner" role="status" aria-live="polite">
       当前处于离线模式
@@ -76,6 +76,7 @@ import ChatView from './views/ChatView.vue'
 import OnboardingView from './views/OnboardingView.vue'
 import NotificationsView from './views/NotificationsView.vue'
 import AchievementsView from './views/AchievementsView.vue'
+import WeeklyReportView from './views/WeeklyReportView.vue'
 import AchievementUnlockOverlay from './components/AchievementUnlockOverlay.vue'
 
 const appStore = useAppStore()
@@ -107,11 +108,12 @@ const screenMap = {
   chat: ChatView,
   onboarding: OnboardingView,
   'notif-settings': NotificationsView,
-  achievements: AchievementsView
+  achievements: AchievementsView,
+  'weekly-report': WeeklyReportView
 }
 
 // 隐藏 tab-bar 的页面（含子页面）
-const HIDE_TAB_SCREENS = ['chat', 'onboarding', 'notif-settings', 'achievements']
+const HIDE_TAB_SCREENS = ['chat', 'onboarding', 'notif-settings', 'achievements', 'weekly-report']
 
 const currentScreenComponent = computed(() => screenMap[appStore.currentScreen] || HomeView)
 

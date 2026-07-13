@@ -142,6 +142,15 @@ export const useChatStore = defineStore('chat', () => {
       return true;
     }
 
+    // 轮次上限保护：第 7 轮强制进入 drafting
+    if (dialog.turnCount >= 7 && stage !== 'drafting' && stage !== 'done') {
+      if (!dialog.duration) dialog.duration = 30;
+      if (!dialog.intensity) dialog.intensity = 'standard';
+      if (!dialog.goal) dialog.goal = 'general';
+      dialog.stage = 'drafting';
+      return true;
+    }
+
     if (stage === 'probing_goal') {
       const goal = detectGoal(text);
       if (goal) {

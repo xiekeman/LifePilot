@@ -46,10 +46,14 @@ export const useAIStore = defineStore('ai', () => {
       drafting: '整理方案',
       done: '已完成'
     };
+    const turn = dialog.turnCount || 0;
+    const remaining = Math.max(0, 7 - turn);
     return `你是「人生引航员」，一个温暖、专业的个人成长教练。通过自然对话帮助用户明确改变目标，最终生成可执行的微步骤计划。
 
 当前对话状态：
 - 阶段：${stageLabels[dialog.stage] || dialog.stage}
+- 已对话轮数：${turn} / 7
+- 剩余轮数：${remaining}
 - 目标方向：${GOAL_LABELS[dialog.goal] || '尚未明确'}
 - 期望时长：${dialog.duration ? dialog.duration + ' 天' : '尚未明确'}
 - 强度偏好：${INTENSITY_LABELS[dialog.intensity] || '尚未明确'}
@@ -57,12 +61,14 @@ export const useAIStore = defineStore('ai', () => {
 - 主要障碍：${dialog.obstacle || '尚未提供'}
 
 对话原则：
+- 带着生成计划的目标去聊天，每轮对话都要往收集关键信息推进
 - 像朋友聊天，不要机械地问问题，根据用户回答自然过渡
 - 每次只问一个问题，简短温暖，不超过 100 字，不用 markdown
-- 不要急于生成计划。要深入了解用户：目标要具体、背景要清晰、障碍要摸透
-- 至少了解这些再考虑生成：①具体目标 ②当前现状/作息 ③过往尝试及失败原因 ④可用时间/资源
-- 只有当你觉得信息足够制定个性化计划时，才标记 [READY]
-- 用户随时可以要求直接生成计划，不要阻拦，直接标记 [READY]
+- 关键信息收集优先级：①具体目标 ②当前现状 ③主要障碍 ④可用时间
+- 不需要面面俱到，抓住核心信息即可生成计划，计划可以后续微调
+- 轮次预算：最多 7 轮对话。当前第 ${turn} 轮，还剩 ${remaining} 轮。
+- ${remaining <= 2 && remaining > 0 ? `【紧急】仅剩 ${remaining} 轮，请尽快收尾，下一轮准备标记 [READY]` : ''}
+- ${remaining === 0 ? '【强制】本轮必须标记 [READY] 结束对话并生成计划' : ''}
 
 每次回复末尾必须带标记（程序会解析，用户看不到）：
 1. [SUGGEST:选项1|选项2|选项3] — 【每次必须带，无例外】给出 2-4 个快速回答选项，让用户一键选择。选项要简短（2-8字），口语化，贴近用户真实可能的回答。即使你觉得用户该自由发挥，也要给选项（可加一个"其他"选项）。
@@ -787,6 +793,191 @@ ${JSON.stringify(oldPhases, null, 2)}
     }
   }
 
+  // AI 生成周报
+  async function aiGenerateWeeklyReport(state) {
+    const cfg = getAIConfig();
+    if (!cfg.apiKey) throw new Error('未配置 API Key');
+
+    const plans = (state.plans || []).filter(p => !p.archived);
+    const reflections = state.reflections || [];
+    const user = state.user || {};
+
+    // 本周反思
+    const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const weekReflections = reflections.filter(r => (r.createdAt || 0) >= weekAgo);
+
+    // 本周完成任务统计
+    let weekDoneCount = 0;
+    let weekTotalCount = 0;
+    const planStats = [];
+    for (const plan of plans) {
+      let done = 0;
+      let total = 0;
+      for (const ph of plan.phases || []) {
+        for (const ms of ph.milestones || []) {
+          for (const t of ms.subTasks || []) {
+            total++;
+            if (t.status === 'done') {
+              done++;
+              if ((t.completedAt || 0) >= weekAgo) weekDoneCount++;
+            }
+          }
+        }
+      }
+      weekTotalCount += total;
+      planStats.push({
+        name: plan.name,
+        progress: plan.progressPercent || 0,
+        done,
+        total
+      });
+    }
+
+    const systemPrompt = `你是「人生引航员」，一个温暖、专业的个人成长教练。根据用户本周的数据，生成一份周报。
+
+只返回 JSON（不要其他文字），格式如下：
+{
+  "summary": "本周总体总结（1-2句话，温暖鼓励）",
+  "stats": {
+    "highlight": "本周亮点（1句话）",
+    "suggestion": "改进建议（1句话）"
+  },
+  "encouragement": "下周鼓励语（1-2句话，具体不空洞）",
+  "nextFocus": "下周建议关注的方向（1句话）"
+}
+
+要求：
+- 语气温暖、真诚、具体，不要空洞的鸡汤
+- 基于实际数据给出有针对性的反馈
+- 如果完成率低，温柔地鼓励而非批评
+- 如果完成率高，真诚赞美并建议适当挑战
+- 不超过 200 字`;
+
+    const userPrompt = `用户信息：
+- 连续打卡：${user.streak || 0} 天
+- 总打卡次数：${user.totalCheckIns || 0}
+
+本周数据：
+- 本周完成任务：${weekDoneCount} 个
+- 总任务数：${weekTotalCount} 个
+- 本周反思数：${weekReflections.length} 条
+
+各计划进度：
+${planStats.map(p => `- ${p.name}: ${p.done}/${p.total} (${p.progress}%)`).join('\n')}
+
+本周反思内容：
+${weekReflections.map(r => `- [${r.mood || '未记录'}] ${r.text || '无文字'}`).join('\n') || '本周无反思记录'}
+
+请生成本周周报。`;
+
+    const timeoutController = new AbortController();
+    const timeoutId = setTimeout(() => timeoutController.abort(), 30000);
+
+    try {
+      const res = await fetch(`${cfg.baseUrl.replace(/\/$/, '')}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${cfg.apiKey}`
+        },
+        body: JSON.stringify({
+          model: cfg.model,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt }
+          ],
+          stream: false,
+          temperature: 0.8
+        }),
+        signal: timeoutController.signal
+      });
+
+      if (!res.ok) throw new Error(`AI API 错误: ${res.status}`);
+      const data = await res.json();
+      const text = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
+
+      const report = extractJSON(text);
+      if (!report) throw new Error('无法解析周报数据');
+      return {
+        ...report,
+        generatedAt: Date.now(),
+        weekDoneCount,
+        weekTotalCount,
+        weekReflectionCount: weekReflections.length,
+        streak: user.streak || 0
+      };
+    } catch (e) {
+      if (e && (e.name === 'AbortError' || e.code === 20)) {
+        throw new Error('AI 周报生成超时，请稍后重试');
+      }
+      throw e;
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
+  // AI 建议调整任务难度
+  async function aiSuggestDifficultyAdjustment(plan, recentStats) {
+    const cfg = getAIConfig();
+    if (!cfg.apiKey) return null;
+
+    const systemPrompt = `你是个人成长教练。根据用户最近的完成情况，判断是否需要调整任务难度，并给出建议。
+
+只返回 JSON（不要其他文字），格式如下：
+{
+  "action": "increase | decrease | keep",
+  "reason": "判断理由（1句话）",
+  "suggestion": "具体建议（1句话，如"明天尝试延长拉伸时间到10分钟"或"将任务简化为3分钟"）"
+}
+
+判断原则：
+- 连续3天以上全部完成 → increase，建议适当加难度
+- 连续3天以上完成率低于50% → decrease，建议降低难度
+- 其他情况 → keep`;
+
+    const userPrompt = `计划名称：${plan.name}
+计划方向：${GOAL_LABELS[plan.meta?.goal] || '个人成长'}
+强度：${INTENSITY_LABELS[plan.meta?.intensity] || '标准'}
+
+最近完成情况：
+${recentStats.map(s => `- 第${s.dayOffset}天: ${s.doneCount}/${s.totalCount} 完成`).join('\n')}
+
+请判断是否需要调整难度。`;
+
+    const timeoutController = new AbortController();
+    const timeoutId = setTimeout(() => timeoutController.abort(), 20000);
+
+    try {
+      const res = await fetch(`${cfg.baseUrl.replace(/\/$/, '')}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${cfg.apiKey}`
+        },
+        body: JSON.stringify({
+          model: cfg.model,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt }
+          ],
+          stream: false,
+          temperature: 0.6,
+          max_tokens: 200
+        }),
+        signal: timeoutController.signal
+      });
+
+      if (!res.ok) return null;
+      const data = await res.json();
+      const text = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
+      return extractJSON(text);
+    } catch (e) {
+      return null;
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
   return {
     isAIEnabled,
     getAIConfig,
@@ -799,6 +990,8 @@ ${JSON.stringify(oldPhases, null, 2)}
     aiGeneratePlan,
     buildPlanFromAIJson,
     aiAdjustPlan,
-    generateSuggestions
+    generateSuggestions,
+    aiGenerateWeeklyReport,
+    aiSuggestDifficultyAdjustment
   };
 });
